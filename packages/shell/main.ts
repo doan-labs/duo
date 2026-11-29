@@ -17,6 +17,7 @@ import { os } from './os.tsx'
 import { startBuilderPreview } from './runtime/builder-preview.ts'
 import { CDN_ORIGIN, cdnMirror, mirrorImageFallback, STALL_MS } from './runtime/cdn.ts'
 import { updateDisplays } from './runtime/display.ts'
+import { pinnedTexture } from './runtime/model-texture.ts'
 import { subscribeWidgets, widgetSnapshot } from './runtime/widgets.tsx'
 import { screen } from './screen.ts'
 import foldGlsl from './shaders/fold.ts'
@@ -176,22 +177,9 @@ async function mirrorModel() {
       buffer.set(chunk, offset)
       offset += chunk.length
     }
-    // The document is not digest-checked, and the loader passes an absolute texture path through
-    // unchanged: pinning every image request to the origin's /model/ keeps a bad mirror object from
-    // sending the page anywhere else. Images the document embeds become local blob: URLs, which stay.
+    // The unverified document cannot send the page to another host for its textures.
     const pinned = new THREE.LoadingManager()
-    pinned.setURLModifier((url) => {
-      if (url.startsWith('blob:')) return url
-      try {
-        const resolved = new URL(url, location.href)
-        if (resolved.origin === location.origin && resolved.pathname.startsWith('/model/')) return url
-      } catch {
-        /* A malformed path is refused like a foreign one. */
-      }
-      // Loud, since the material then renders untextured.
-      console.warn(`Model texture ${url} is outside /model/; not loaded`)
-      return 'data:,'
-    })
+    pinned.setURLModifier((url) => pinnedTexture(url, location.origin))
     return await new Promise<THREE.Group>((resolve, reject) => {
       new USDLoader(pinned).parse(buffer.buffer, '/model/', resolve, reject)
     })
