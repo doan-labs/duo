@@ -2138,12 +2138,16 @@ System rows. Any same-origin install of a bundled id, by first open or Store GET
 index cannot be fetched.
 
 Caches. This refines decisions 116 and 117 and the cache rule of decision 115: only release
-folders and builder files, whose keys name their content, are immutable on the mirror. Blog
-media, the model and display thumbnails revalidate daily. The builder verifies its compiler
+folders and builder files, whose keys name their content, are immutable on the mirror (the
+compiler wasm carries a hash of its bytes beside the esbuild version, so a rebuilt wasm is
+a new key). Blog media, the model and display thumbnails revalidate daily. The upload
+re-sends unchanged bytes when the stored Content-Type or Cache-Control is out of date, so
+headers set by an earlier upload are corrected once. The builder verifies its compiler
 files against the sizes and digests recorded at build time, reading no more than that size,
 before using mirror bytes; it leaves the mirror only when it stops sending for 10 seconds,
-and the origin read keeps the whole compile budget. The model and the Store's icons are display data, not code: they
-load from the mirror without a digest, with the same trust as the origin copy. The model
+and the origin read keeps the whole compile budget. The model and the Store's icons are
+display data, not code: they load from the mirror without a digest, with the same trust as
+the origin copy. The model
 falls back to the origin when the mirror fails or stalls for 10 seconds (the loader cannot
 be cancelled, so a stalled mirror request is abandoned rather than aborted), and `index.html`
 preloads whichever of the two URLs `main.ts` loads first. A failed mirror image in the

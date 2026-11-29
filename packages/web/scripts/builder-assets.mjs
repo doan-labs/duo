@@ -71,14 +71,16 @@ const compilerVersion = (
   await Bun.file(Bun.resolveSync('esbuild-wasm/package.json', resolve(root, 'packages/web'))).json()
 ).version
 const runtimeURL = `/builder/runtime-${hash}.json`
-const wasmURL = `/builder/esbuild-${compilerVersion}.wasm`
 await Bun.write(resolve(output, runtimeURL.split('/').pop()), descriptor)
 const wasm = new Uint8Array(
   await Bun.file(Bun.resolveSync('esbuild-wasm/esbuild.wasm', resolve(root, 'packages/web'))).arrayBuffer()
 )
-await Bun.write(resolve(output, wasmURL.split('/').pop()), wasm)
 // Digests and sizes let the page take these bytes from the CDN mirror without trusting it.
 const sha256 = (data) => createHash('sha256').update(data).digest('hex')
+// Named by its bytes, not only the version: the mirror keeps builder/ immutable, so a rebuilt
+// wasm under an unchanged version would otherwise never replace the year-cached body.
+const wasmURL = `/builder/esbuild-${compilerVersion}-${sha256(wasm).slice(0, 8)}.wasm`
+await Bun.write(resolve(output, wasmURL.split('/').pop()), wasm)
 const descriptorBytes = new TextEncoder().encode(descriptor)
 await Bun.write(
   resolve(import.meta.dir, '../src/generated/builder-assets.ts'),

@@ -1,6 +1,6 @@
 // The site embeds the simulator it deploys with: build the shell at the repo
 // root, copy its code under public/device/, and put the absolute-path assets
-// (/model, /icons, /covers, /cdn and /preinstalled) once at the site root,
+// (/model, /icons, /covers and /preinstalled) once at the site root,
 // because the shell loads them from `/` rather than beside its own HTML.
 import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, rmSync } from 'node:fs'

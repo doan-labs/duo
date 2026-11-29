@@ -30,8 +30,8 @@ IMMUTABLE = "public, max-age=31536000, immutable"
 # Keys whose bytes can change without the key changing: blog media, the model, and display
 # thumbs derived by the current icon settings. They revalidate daily instead of never.
 REVALIDATED = "public, max-age=86400"
-# Release folders are named version+hash and builder files by content hash or compiler version,
-# so a key under these prefixes can only ever hold one body.
+# Release folders are named version+hash and builder files carry a hash of their bytes, so a key
+# under these prefixes can only ever hold one body.
 IMMUTABLE_PREFIXES = ("catalog/apps/", "preinstalled/apps/", "builder/")
 MODEL = "model/v2/iPhone_Duo_Render.usdc"
 TYPES = {
@@ -191,12 +191,16 @@ def main():
             # for a year. Keep it; the shell's hash check falls back to the origin's copy.
             conflicts.append(key)
             continue
-        if stored == etag:
-            # Same bytes. Content-named keys are done; the few revalidated ones are re-sent only
-            # when their stored header differs, so objects first uploaded as immutable get fixed once.
-            if cache_control(key) == IMMUTABLE or stored_header(key) == REVALIDATED:
-                continue
         content_type = TYPES.get(path.suffix) or mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        if stored == etag:
+            # Same bytes. Re-sending them is safe even under an immutable key, so an object whose
+            # stored Content-Type (reported by the listing) or Cache-Control is out of date is
+            # fixed once; the rest are done. Revalidated keys check their header with a HEAD.
+            stored_type = (existing[key].get("http_metadata") or {}).get("contentType")
+            if stored_type in (None, content_type) and (
+                cache_control(key) == IMMUTABLE or stored_header(key) == REVALIDATED
+            ):
+                continue
         uploads.append((key, data, content_type, encoding))
 
     def put(item):
