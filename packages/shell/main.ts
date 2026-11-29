@@ -184,10 +184,13 @@ async function mirrorModel() {
       if (url.startsWith('blob:')) return url
       try {
         const resolved = new URL(url, location.href)
-        return resolved.origin === location.origin && resolved.pathname.startsWith('/model/') ? url : 'data:,'
+        if (resolved.origin === location.origin && resolved.pathname.startsWith('/model/')) return url
       } catch {
-        return 'data:,'
+        /* A malformed path is refused like a foreign one. */
       }
+      // Loud, since the material then renders untextured.
+      console.warn(`Model texture ${url} is outside /model/; not loaded`)
+      return 'data:,'
     })
     return await new Promise<THREE.Group>((resolve, reject) => {
       new USDLoader(pinned).parse(buffer.buffer, '/model/', resolve, reject)

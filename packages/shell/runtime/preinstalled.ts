@@ -1,4 +1,5 @@
 import { supports } from '../../sdk/compat.ts'
+import { PlatformError } from '../../sdk/guards.ts'
 import type { Catalog, CatalogRelease } from '../../sdk/manifest.ts'
 import { cdnMirror } from './cdn.ts'
 import { getInstalled } from './database.ts'
@@ -128,6 +129,11 @@ export async function ensurePreinstalled(id: string) {
     })
     if (outcome === 'declined') declined.add(decision)
   } catch (error) {
+    // Another tab's first install committed while this one downloaded: the app is there to open.
+    if (!installed && error instanceof PlatformError && error.code === 'E_STALE') {
+      const now = await getInstalled(id)
+      if (now && now.state !== 'removing') return
+    }
     if (!installed || installed.state === 'removing') throw error
     // Not surfaced in the UI: the installed release runs, and the next open tries again. This
     // includes integrity failures: rejected bytes were never staged, so the safe outcome is the same.

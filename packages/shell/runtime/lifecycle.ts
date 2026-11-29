@@ -157,7 +157,9 @@ export async function install(
   } = {}
 ) {
   // Decided and downloaded outside the app lock: a background bundled update on a slow network
-  // must not hold a launch, which takes the same lock. The commit below re-checks what it read.
+  // must not hold a launch, which takes the same lock. The commit below re-checks what it read:
+  // an activation or another install landing meanwhile makes it stale, and a background update
+  // that loses this way is dropped and retried on the next open, which is the safe outcome.
   const old = await getInstalled(id)
   const mirror = options.trustedMirror === true && firstPartyMirror(base)
   const source = mirror ? location.origin : new URL(base, location.href).origin
