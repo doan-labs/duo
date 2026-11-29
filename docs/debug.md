@@ -313,10 +313,10 @@ carrying that header.
 
 When every app on `/apps` reads Created/Updated as the deploy day, the build checkout had
 no usable history or release metadata: shell dates come from `git log` per package (a
-single-commit checkout dates them all to HEAD) and official `build.at` is the deploy
-minute because `dist/cdn` is rebuilt each build. `catalog.ts` unshallows before dating;
-if the symptom returns, check the checkout, not the publisher. Community dates live in
-the catalog branch and are unaffected.
+single-commit checkout dates them all to HEAD). Official `build.at` is the reproducible
+source commit time even though `dist/cdn` is rebuilt each build. `catalog.ts` unshallows
+before dating; if the symptom returns, check the checkout, not the publisher. Community
+dates live in the catalog branch and are unaffected.
 
 The shared docs/UI-kit sidebar uses `data-lenis-prevent` so wheel and touch
 input scroll its overflow instead of the page's Lenis controller. At desktop

@@ -979,8 +979,9 @@ them at boot: opening a bundled app's scene installs or updates it through the
 same verified path. `/preinstalled/` is a network source like any other:
 offline reinstall on the web is not promised.
 
-Accepted with change (R4): seeding writes `marks[id].seeded`. A seeded app the
-user removed is not seeded again; the store lists it for reinstall.
+Accepted with change (R4): seeding writes `marks[id].seeded`. Current product behavior
+follows decision 70: preinstalled rows are system rows whether seeded or fetched through
+the Store, so the App Store and Settings do not offer Remove for them.
 
 ### 4.4 Install
 

@@ -147,21 +147,17 @@ The website build runs `packages/web/scripts/catalog.ts`: it unpacks `origin/cat
 `public/catalog/` when reachable and merges the bundled official releases from
 `dist/cdn` with the same publisher, so the hosted Store lists official and community apps
 from one origin. The Store loads `/catalog/index.json`, then `/cdn`, then `/preinstalled`.
-The site is served as static files by Openship (decision 113). Path header
-rules on the Duo project give every response under the three release trees
-`Cache-Control: no-cache, no-transform`, whatever its status. `no-transform`
-forbids edge rewriting of the bytes the downloader hashes, which is how the
-hosted production symptom presented. `no-cache` keeps a 404 from pinning the
-absence of a release that is published later; hits revalidate with their ETag
-and come back as a `304` without the body. Openship applies header rules to
-every status and cannot vary them by status, so the year-long `immutable`
-freshness the earlier Cloudflare Worker gave committed hits is not available.
-The rule lives in Openship, not the repo; live edge behavior is verified
-against the deploy itself (debug.md).
+The site is served as static files by Openship (decision 113). Versioned release
+payloads are immutable and are served with `public, max-age=31536000, immutable`;
+mutable entrypoints use a short cache. Release metadata is reproducible for a given
+release identity, and the downloader content-addresses its metadata request with the
+catalog hash so an older cached metadata response cannot satisfy a newer index. The
+header rules live in Openship, not the repo; live edge behavior is verified against
+the deploy itself (debug.md).
 Site Created/Updated dates are the release `build.at` for community apps but the first
-and last package commit for official apps: their `dist/cdn` release is rebuilt on every
-site build, so its timestamp is only the deploy minute. For the same reason the script
-completes shallow checkouts (`git fetch --unshallow`) before reading commit history -
-a single-commit checkout would date every package to the deploy commit.
+and last package commit for official apps: official releases are rebuilt on every site
+build, while their metadata timestamp is the reproducible source commit time rather than
+the deploy minute. The script completes shallow checkouts (`git fetch --unshallow`)
+before reading package commit history.
 Catalog hashes are integrity checks, not signatures; publisher identity and signing remain
 release decisions, as does any public telemetry statement.

@@ -2045,3 +2045,25 @@ so `/catalog/apps/`, `/cdn/apps/` and `/preinstalled/apps/` are served as
 `public, max-age=31536000, immutable`. Mutable HTML entrypoints use a short cache. The remaining
 operational caveat is the same one as before: publication must copy a complete release before an
 index references it; the cache header does not create that ordering requirement.
+
+## 116. Release metadata is reproducible, and system rows come from the bundled catalog
+
+2026-11-29, accepted. Immutable release URLs must be immutable in fact, not only in
+deployment discipline. `build.at` is therefore the source commit time rather than the
+build minute: rebuilding unchanged bytes at the same commit produces the same
+`release.json`. The downloader also includes the catalog metadata hash in the
+`release.json` query string, so a browser or edge cache cannot satisfy a new catalog
+with older metadata already cached at the same path. This refines decision 115 and the
+timestamp assumption recorded in decision 61.
+
+A preinstalled update is an update only when its build is newer than the installed build.
+An older tab holding an older bundled index can still download that older release, but it
+cannot stage it over a newer installation. This closes the multi-tab downgrade case without
+weakening the normal Store path, where a reader may intentionally install an older listed
+release after removing the app.
+
+The lazy web boot does not change the product meaning of preinstalled. A bundled app is a
+system row before its first install just as after it, whether bytes arrived through first
+open or Store GET; Settings and the App Store therefore do not offer Remove for it. This
+restates decision 70 for the lazy-install shape and supersedes any wording in decision 115
+or the contract amendments that implied a removed bundled app should stay removed.

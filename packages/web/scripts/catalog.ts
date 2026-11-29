@@ -69,8 +69,8 @@ const shelf = Object.entries(index.apps).map(([id, app]) => {
   )
   const newest = releases[0]!
   const released = releases.map((r) => r.build.at).sort()
-  // In-repo officials rebuild into dist/cdn on every site build, so their build.at is
-  // the deploy minute, not a date. The package history carries the real dates.
+  // In-repo officials rebuild into dist/cdn on every site build. Their build.at is the
+  // reproducible source commit time; package history carries the per-app dates.
   const dir = app.lane === 'official' ? repoDir(id) : undefined
   const committed = dir ? dates(dir) : undefined
   const source =
