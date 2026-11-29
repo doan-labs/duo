@@ -991,7 +991,8 @@ normal removable third-party install; the bundled updater leaves its provenance 
 
 ### 4.4 Install
 
-Under the app lock:
+Steps 1-5 run before the app lock, so a slow download never holds a launch;
+step 6 runs under it and re-checks the install it decided against (decision 118):
 
 ```
 GET pressed
@@ -1002,7 +1003,9 @@ GET pressed
   3. fetch app.html as a stream; abort past files[].bytes + 1 %; progress against bytes
   4. sha256(app.html) equals release.files entry                 mismatch → discard, GET
   5. fetch each icon, same bounds and hashes
-  6. one transaction: releases.put(ReleaseId)
+  6. under the lock, one transaction: stale (E_STALE) if the row is removing, or if its
+     generation, current or candidate changed since step 1, unless it already holds ReleaseId
+                      releases.put(ReleaseId)
                       installed.put({ state:'ready', current, generation: 1, attempts: 0 })
                       marks untouched, except a same-origin install of a bundled id,
                       which writes marks[id].seeded here (decision 118)

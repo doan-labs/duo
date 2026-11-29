@@ -176,8 +176,17 @@ async function mirrorModel() {
       buffer.set(chunk, offset)
       offset += chunk.length
     }
+    // The document is not digest-checked, and the loader passes an absolute texture path through
+    // unchanged: pinning every image request to the origin's /model/ keeps a bad mirror object from
+    // sending the page anywhere else. Images the document embeds become local blob: URLs, which stay.
+    const pinned = new THREE.LoadingManager()
+    pinned.setURLModifier((url) => {
+      if (url.startsWith('blob:')) return url
+      const resolved = new URL(url, location.href)
+      return resolved.origin === location.origin && resolved.pathname.startsWith('/model/') ? url : 'data:,'
+    })
     return await new Promise<THREE.Group>((resolve, reject) => {
-      new USDLoader().parse(buffer.buffer, '/model/', resolve, reject)
+      new USDLoader(pinned).parse(buffer.buffer, '/model/', resolve, reject)
     })
   } finally {
     clearTimeout(timer)

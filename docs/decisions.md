@@ -2178,22 +2178,28 @@ three.js loads the textures it names through its image pipeline, which has no st
 resolves a failed image as an untextured material rather than an error, so nothing could fall
 back from a bad mirror texture. The shell therefore fetches the document itself and parses it
 against the origin's `/model/`: the 1.8 MB of textures always load same-origin, exactly as
-before this decision. The shell's own fetch aborts after 10 seconds without a byte, after
+before this decision. The loader passes an absolute texture path through unchanged, so the
+mirror parse pins every image request to the origin's `/model/` (anything else becomes an
+empty `data:` URL): a swapped document can change the model's geometry but cannot send the
+page to another host. The shell's own fetch aborts after 10 seconds without a byte, after
 two minutes in total or past 16 MB, and falls back to the origin, so a stalled mirror is cancelled,
 not left downloading beside the fallback,
 and its default credentials match the `crossorigin=anonymous` preload in `index.html`,
 which preloads whichever of the two URLs `main.ts` loads first. A failed mirror image in the
 shell document falls back to the origin path. Release downloads also carry a total budget
-(30 seconds plus 16 KiB/s of the declared size), so a host that trickles bytes cannot hold an
-app's install lock indefinitely. The upload retries transient and rate-limit errors, and a
+(30 seconds plus 16 KiB/s of the declared size). The download runs outside the app lock, since
+a bundled update now starts on launch and a reopen must not wait behind it; the commit takes the
+lock and is stale unless the install still has the generation, current and candidate it was
+decided against (or already holds the release). Contract section 4.4 is amended to match. The upload retries transient and rate-limit errors, and a
 failed upload warns without failing the deploy, since every reader has the origin fallback;
 until the next deploy each reader then spends one failed mirror request per file before it.
 A deploy that uploads but never publishes leaves new release metadata only on the mirror, so
 the next build reuses a release found there (`DUO_PUBLISHED_MIRROR`) when the origin has none,
 and the immutable mirror key and the origin never diverge. The mirror is not trusted for it:
-its copy is kept only when it matches this build in everything but the build time (which may
-not lie in the future) and commit, so a bucket writer cannot choose a release's name,
-toolchain or grants; any other copy is ignored, the build stamps afresh, and the upload lists
+its copy is kept only when it matches this build in everything, commit included, but the
+build time (which may not lie in the future), so a bucket writer cannot choose a release's
+name, toolchain, grants or provenance. A retried deploy of the same commit is the case this
+recovers; any other copy is ignored, the build stamps afresh, and the upload lists
 the key as a conflict that readers resolve by falling back to the origin. Metadata reuse is first-party
 only: it reads `/preinstalled/`; community releases keep their identity through the catalog
 publisher's provenance checks instead. The bucket must allow

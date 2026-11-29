@@ -13,7 +13,8 @@ from pxr import Sdf, Usd
 try:
     from PIL import Image
 except ImportError:
-    Image = None
+    # Without it the textures would ship as the original PNG/JPEG, several times the WebP size.
+    raise SystemExit("prepare-model.py needs Pillow: pip install usd-core pillow")
 
 
 assets = Path(__file__).resolve().parents[1] / "public" / "model"
@@ -40,7 +41,7 @@ with ZipFile(model) as archive:
         if suffix not in {".png", ".jpg", ".jpeg", ".avif"}:
             continue
         data = archive.read(name)
-        if suffix in {".png", ".jpg", ".jpeg"} and Image is not None:
+        if suffix in {".png", ".jpg", ".jpeg"}:
             target = textures / f"{Path(name).stem}.webp"
             with Image.open(BytesIO(data)) as image:
                 image.save(target, "WEBP", quality=90, method=6)

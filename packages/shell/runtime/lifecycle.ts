@@ -156,49 +156,61 @@ export async function install(
     progress?: (ratio: number) => void
   } = {}
 ) {
-  return appLock(id, async () => {
-    const old = await getInstalled(id)
-    const mirror = options.trustedMirror === true && firstPartyMirror(base)
-    const source = mirror ? location.origin : new URL(base, location.href).origin
-    if (old && (old.source ?? location.origin) !== source)
-      throw new PlatformError(
-        'E_DENIED',
-        `Installed from ${old.source ?? location.origin}; this catalog is ${source}. Updates must come from the app’s installed catalog origin. To switch, Remove App, then GET it from this catalog.`
-      )
-    const seeded = await transaction(['marks'], 'readonly', (tx) => read<{ seeded?: boolean }>(tx, 'marks', id))
-    // A rebuilt bundle is a new release id, so a changed preinstalled app re-seeds as a candidate.
-    if (options.seeded && seeded?.seeded && (!listed || old?.current === listed.release)) return
-    // A stale tab must not turn its older bundled catalog into a downgrade of the running
-    // release or of a newer staged candidate. Decided from the metadata alone, so an older
-    // bundled release never costs its payload.
-    const held: Release[] = []
-    if (options.seeded && old)
-      for (const kept of new Set([old.current, old.candidate]))
-        if (kept) {
-          const stored = await getRelease(kept)
-          if (stored) held.push(stored.release)
-        }
-    const accept = held.length
-      ? (release: Release) =>
-          [old!.current, old!.candidate].includes(releaseId(release)) || held.every((kept) => laterBuild(release, kept))
-      : undefined
-    let bundle: StoredRelease
-    try {
-      bundle = await download(base, id, listed, options.progress, false, mirror, accept)
-    } catch (error) {
-      if (error instanceof Declined) return 'declined'
-      if (!options.fallbackBase) throw error
-      try {
-        bundle = await download(options.fallbackBase, id, listed, options.progress, false, false, accept)
-      } catch (fallbackError) {
-        if (fallbackError instanceof Declined) return 'declined'
-        throw fallbackError
+  // Decided and downloaded outside the app lock: a background bundled update on a slow network
+  // must not hold a launch, which takes the same lock. The commit below re-checks what it read.
+  const old = await getInstalled(id)
+  const mirror = options.trustedMirror === true && firstPartyMirror(base)
+  const source = mirror ? location.origin : new URL(base, location.href).origin
+  if (old && (old.source ?? location.origin) !== source)
+    throw new PlatformError(
+      'E_DENIED',
+      `Installed from ${old.source ?? location.origin}; this catalog is ${source}. Updates must come from the app’s installed catalog origin. To switch, Remove App, then GET it from this catalog.`
+    )
+  const seeded = await transaction(['marks'], 'readonly', (tx) => read<{ seeded?: boolean }>(tx, 'marks', id))
+  // A rebuilt bundle is a new release id, so a changed preinstalled app re-seeds as a candidate.
+  if (options.seeded && seeded?.seeded && (!listed || old?.current === listed.release)) return
+  // A stale tab must not turn its older bundled catalog into a downgrade of the running
+  // release or of a newer staged candidate. Decided from the metadata alone, so an older
+  // bundled release never costs its payload.
+  const held: Release[] = []
+  if (options.seeded && old)
+    for (const kept of new Set([old.current, old.candidate]))
+      if (kept) {
+        const stored = await getRelease(kept)
+        if (stored) held.push(stored.release)
       }
+  const accept = held.length
+    ? (release: Release) =>
+        [old!.current, old!.candidate].includes(releaseId(release)) || held.every((kept) => laterBuild(release, kept))
+    : undefined
+  let bundle: StoredRelease
+  try {
+    bundle = await download(base, id, listed, options.progress, false, mirror, accept)
+  } catch (error) {
+    if (error instanceof Declined) return 'declined'
+    if (!options.fallbackBase) throw error
+    try {
+      bundle = await download(options.fallbackBase, id, listed, options.progress, false, false, accept)
+    } catch (fallbackError) {
+      if (fallbackError instanceof Declined) return 'declined'
+      throw fallbackError
     }
-    const next = releaseId(bundle.release)
+  }
+  const next = releaseId(bundle.release)
+  return appLock(id, async () => {
     await transaction(['installed', 'releases', 'marks'], 'readwrite', async (tx) => {
       const current = await read<Installed>(tx, 'installed', id)
-      if (current?.generation !== old?.generation || current?.state === 'removing') throw new PlatformError('E_STALE')
+      if (current?.state === 'removing') throw new PlatformError('E_STALE')
+      // A concurrent install that already holds this release leaves nothing to undo; any other
+      // change since the decision (a removal, an activation, another staged release) makes it stale.
+      const holds = !!current && [current.current, current.candidate].includes(next)
+      if (
+        !holds &&
+        (current?.generation !== old?.generation ||
+          current?.current !== old?.current ||
+          current?.candidate !== old?.candidate)
+      )
+        throw new PlatformError('E_STALE')
       const collision = await read<StoredRelease>(tx, 'releases', next)
       if (collision && collision.release.manifest.id !== id)
         throw new PlatformError('E_STORAGE', 'Release identity collision')

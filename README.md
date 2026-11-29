@@ -143,6 +143,10 @@ docs/               maintainer guides and documentation index
     api/            generated UI-kit API data
 scripts/            model preparation, asset extraction, screenshots
   build-app.ts      isolated document builder and local release catalog
+  display-icon.ts   resizes an authored 1024 px icon into the 256 px WebP a release carries
+  release-order.ts  the release ordering the publisher and the shell share
+  openship-build.sh production build on Openship, then the mirror upload
+  upload-cdn.py     uploads release, builder, thumb, blog and model files to the R2 mirror
   build-preinstalled.ts  bundled sandbox releases for every manifested packages/apps/ project
   package-platform.ts  private SDK/kit/CLI archives for external consumers
   check-platform.ts    local/CI platform gate

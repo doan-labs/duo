@@ -103,12 +103,16 @@ async function publishedRelease(release: Release) {
   const prose = (r: Release) => JSON.stringify({ ...r, build: { ...r.build, at: '', commit: '' } })
   if (source !== publishedOrigin()) {
     // The mirror is a cache, not a source of truth: whoever can write the bucket must not choose a
-    // release's name, toolchain or grants. Its copy is kept only when it says exactly what this
-    // build says, apart from a build time that is not in the future and a commit; otherwise this
-    // build stamps afresh and the upload reports the conflicting key (readers fall back to the origin).
+    // release's name, toolchain, grants or provenance. Its copy is kept only when it says exactly
+    // what this build says, commit included, apart from a build time that is not in the future;
+    // otherwise this build stamps afresh and the upload reports the conflicting key (readers fall
+    // back to the origin). A retried deploy of the same commit is the case this recovers.
     const at = Date.parse(live.build?.at)
-    const commit = /^(?:[a-f\d]{40}|local)$/.test(String(live.build?.commit))
-    if (prose(live) !== prose(release) || !(at > 0 && at <= Date.now()) || !commit) {
+    if (
+      prose(live) !== prose(release) ||
+      !(at > 0 && at <= Date.now()) ||
+      live.build?.commit !== release.build.commit
+    ) {
       console.warn(`${name}: the mirror's release.json differs from this build; not reused`)
       return undefined
     }
