@@ -299,7 +299,8 @@ export async function publish(
   for (const entry of await readReleases(built)) {
     const key = `${entry.release.manifest.id}@${entry.release.manifest.version}`
     const prior = newest.get(key)
-    if (!prior || entry.release.build.at > prior.release.build.at) newest.set(key, entry)
+    // Parsed, not compared as text: commit times can carry different UTC offsets.
+    if (!prior || Date.parse(entry.release.build.at) > Date.parse(prior.release.build.at)) newest.set(key, entry)
   }
   const incoming = [...newest.values()]
   for (const { release } of incoming) {

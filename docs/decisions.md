@@ -2084,3 +2084,28 @@ release unchanged. The website build derives a 256 px WebP thumbnail outside the
 folder under `/catalog/thumbs/`; it is a rendering cache, not release content, and is
 not listed in `release.json`. This refines decision 115: small display icons are required,
 but immutable release history is not rewritten to provide them.
+
+## 118. Bundled updates order by version, then a real build time, and never block a launch
+
+2026-11-30, accepted. The first production deploy of decisions 115-117 built without Git
+history, so every bundled release carried `build.at` 1970-01-01 and commit `HEAD`, and the
+downgrade guard of decision 116 (`>=` on that time) froze every bundled app at whatever the
+reader first installed. Three rules replace it. A build with no reachable commit records
+`commit: 'local'` and takes `SOURCE_DATE_EPOCH`, else the build minute, never a fixed epoch;
+every `build.at` is written as UTC so text and parsed comparisons agree. The guard compares
+semantic version first and build time second, and a build with no real time (the legacy
+epoch releases) cannot prove it is older, so it counts as an update. The guard runs on the
+release metadata before the payload is fetched, and a tab remembers what it declined, so a
+stale tab or a reader on a newer Store release does not re-download the bundled app on
+every open. History-less builds give up decision 116's byte-reproducibility of
+`release.json`; the metadata hash in its query string still keeps caches honest.
+
+Opening a bundled app that is already installed no longer depends on its update: a failed
+bundled fetch (offline, mirror and origin both unreachable) is swallowed and the installed
+release launches. Only a first install reports the failure. A failed fetch of
+`/preinstalled/index.json` is retried by the next caller instead of sticking for the tab.
+
+This refines decisions 116 and 117 and the cache rule of decision 115: only release folders
+and builder files, whose keys name their content, are immutable on the mirror. Blog media,
+the model and display thumbnails revalidate daily, and the builder verifies its compiler
+files against digests recorded at build time before using mirror bytes.

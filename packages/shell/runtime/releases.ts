@@ -1,4 +1,4 @@
-import { REQUIRES_PLATFORM, supports } from '../../sdk/compat.ts'
+import { REQUIRES_PLATFORM, semver, supports } from '../../sdk/compat.ts'
 import { documentPolicy } from '../../sdk/document-policy.ts'
 import { PlatformError } from '../../sdk/guards.ts'
 import { type CatalogRelease, type Release, releaseId, releaseValid } from '../../sdk/manifest.ts'
@@ -47,13 +47,32 @@ export async function boundedFetch(
   }
   return data
 }
+/** Thrown when the caller's `accept` turns a release down after reading only its metadata. */
+export class Declined extends Error {}
+
+/**
+ * Whether `next` is a later build of the same app than `current`: version first, then build time.
+ * Builds stamped with no real time (the epoch, from history-less builds) cannot prove they are
+ * older, so between same-version builds an unknown time counts as an update rather than a freeze.
+ */
+export function laterBuild(next: Release, current: Release) {
+  const a = semver(next.manifest.version)
+  const b = semver(current.manifest.version)
+  const order = a && b ? a.major - b.major || a.minor - b.minor || a.patch - b.patch : 0
+  if (order) return order > 0
+  const x = Date.parse(next.build.at)
+  const y = Date.parse(current.build.at)
+  return !(x > 0 && y > 0) || x > y
+}
+
 export async function download(
   base: string,
   id: string,
   listed?: CatalogRelease,
   progress?: (ratio: number) => void,
   dev = false,
-  firstParty = false
+  firstParty = false,
+  accept?: (release: Release) => boolean
 ): Promise<StoredRelease> {
   const url = new URL(base, location.href)
   if (!url.pathname.endsWith('/')) url.pathname += '/'
@@ -69,6 +88,8 @@ export async function download(
     throw new Error('Release identity mismatch')
   if (listed && url.origin !== location.origin && !firstParty && release.manifest.permissions?.length)
     throw new Error('Device permissions are not enabled for external developer catalogs')
+  // Before the payload: a declined release costs only its metadata.
+  if (accept && !accept(release)) throw new Declined('Release declined')
   const total = release.files.reduce((sum, file) => sum + file.bytes, 0)
   if (total > RELEASE_HARD || release.files.find((f) => f.path === 'app.html')!.bytes > BUNDLE_HARD)
     throw new Error('App exceeds the bundle limit')

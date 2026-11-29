@@ -3,7 +3,7 @@ import { packages, transform } from '@babel/standalone'
 import stylex from '@stylexjs/babel-plugin/lib/index.browser.js'
 import * as esbuild from 'esbuild-wasm'
 import { previewBundle } from '../../../sdk/builder-preview'
-import { runtimeURL, wasmURL } from '../generated/builder-assets'
+import { runtimeSha256, runtimeURL, wasmSha256, wasmURL } from '../generated/builder-assets'
 import { builderAsset } from './cdn'
 import { parseSource, type Runtime } from './types'
 
@@ -11,11 +11,18 @@ const scope = self as unknown as { onmessage: ((e: MessageEvent) => void) | null
 let boot: Promise<Runtime> | undefined
 function runtime() {
   boot ??= (async () => {
-    await esbuild.initialize({ wasmURL: builderAsset(wasmURL), worker: false })
-    const response = await fetch(builderAsset(runtimeURL), { credentials: 'omit' })
-    if (!response.ok) throw new Error('Compiler assets unavailable. Reload the page.')
-    return (await response.json()) as Runtime
+    // Fetched and verified here rather than by esbuild, so the mirror can fall back to the origin.
+    const [wasm, descriptor] = await Promise.all([
+      builderAsset(wasmURL, wasmSha256),
+      builderAsset(runtimeURL, runtimeSha256)
+    ])
+    await esbuild.initialize({ wasmModule: await WebAssembly.compile(wasm), worker: false })
+    return JSON.parse(new TextDecoder().decode(descriptor)) as Runtime
   })()
+  // A failed boot is retried by the next compile instead of sticking for the life of the worker.
+  boot.catch(() => {
+    boot = undefined
+  })
   return boot
 }
 // Token values are produced by the same build as the kit, so browser and build-time hashes agree.

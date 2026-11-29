@@ -20,6 +20,10 @@ Use a new output directory when repacking unchanged private versions to avoid st
 | `serve` | Serve an existing catalog with CORS for Store installation |
 | `dev` / `preview` | Build and serve policy-bearing previews; dev also watches source |
 
+`build` (and `dev`/`preview`, which build) needs ImageMagick (`magick` or `convert`) on the
+path: it derives the release's 256 px `icon-256.webp` from the authored 1024 px PNG. The
+build fails without it rather than shipping a release with no display icon.
+
 Strict source/import validation and the 4 MiB document cap apply to external consumers.
 An immutable release URL is never overwritten. Placeholder icons/metadata need attention
 before any public release; current validation is not a full publication pipeline.

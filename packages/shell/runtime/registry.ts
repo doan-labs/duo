@@ -6,7 +6,7 @@ import { startCatalog } from './catalog.ts'
 import { allInstalled, changes, getInstalled, getRelease, listenDatabase } from './database.ts'
 import { development, loadDevelopment } from './development.ts'
 import { reconcile, startLifecycle } from './lifecycle.ts'
-import { loadPreinstalled, preinstalledApps, seedPreinstalled } from './preinstalled.ts'
+import { preinstalledApps, seedPreinstalled } from './preinstalled.ts'
 import { startWidgets } from './widgets.tsx'
 
 let revision = 0
@@ -84,8 +84,10 @@ export function bootRegistry() {
       void refreshRegistry().catch(() => {})
     })
     await reconcile()
-    await loadPreinstalled()
+    // The web only needs the bundled index to label rows and open scenes, and retries it on demand,
+    // so an unreachable index must not stop boot. The desktop seeds from its own bundle.
     if (isDesktop) await seedPreinstalled()
+    else await preinstalledApps()
     const dev = new URLSearchParams(location.search).get('dev')
     if (dev) {
       if (!PREVIEW_FEATURES.developmentLoader)

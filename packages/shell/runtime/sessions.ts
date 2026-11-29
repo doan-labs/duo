@@ -193,6 +193,7 @@ export async function session(id: string, arg?: string, force = false) {
   let opening = sessions.get(id)
   if (!opening) {
     opening = (async () => {
+      // Fails only for a first install; an installed app opens even when its update is unreachable.
       if (!id.startsWith('dev:')) await ensurePreinstalled(id)
       const app = await launchAttempt(id, force)
       const bundle = development.get(id)?.bundle ?? (await getRelease(app.current))

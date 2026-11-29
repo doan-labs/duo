@@ -82,7 +82,8 @@ const shelf = Object.entries(index.apps).map(([id, app]) => {
     ({ release }): Release => JSON.parse(readFileSync(`${target}/apps/${id}/${release}/release.json`, 'utf8'))
   )
   const newest = releases[0]!
-  const released = releases.map((r) => r.build.at).sort()
+  // Normalised before sorting: commit times can carry different UTC offsets.
+  const released = releases.map((r) => new Date(r.build.at).toISOString()).sort()
   // In-repo officials rebuild into dist/cdn on every site build. Their build.at is the
   // reproducible source commit time; package history carries the per-app dates.
   const dir = app.lane === 'official' ? repoDir(id) : undefined

@@ -8,14 +8,14 @@ The local developer workflow below remains available for full source projects an
 
 Ten minutes: the simulator running locally, a new app on its inner home screen, then installed from a catalog like any other app.
 
-You need [Bun](https://bun.sh) and Python 3 with `pip`. The packages are not on npm yet; the repository builds local archives that the CLI resolves instead.
+You need [Bun](https://bun.sh), Python 3 with `pip`, and [ImageMagick](https://imagemagick.org) (`magick` or `convert`), which builds each app's display icon. The packages are not on npm yet; the repository builds local archives that the CLI resolves instead.
 
 ## 1. Run the simulator
 
 ```sh
 git clone https://github.com/doan-labs/duo.git && cd duo
 bun install
-pip install usd-core && python3 scripts/prepare-model.py   # Apple's model into public/model, once
+pip install usd-core pillow && python3 scripts/prepare-model.py   # Apple's model into public/model, once
 bun run dev                                                # http://localhost:3000
 ```
 

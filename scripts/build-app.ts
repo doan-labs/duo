@@ -123,17 +123,25 @@ export async function buildApp(
   const kit = await Bun.file(join(kitRoot, 'package.json')).json()
   const digest = createHash('sha256')
   for (const [, data] of [...files].sort(([a], [b]) => a.localeCompare(b))) digest.update(data)
-  const commit = Bun.spawnSync(['git', 'rev-parse', 'HEAD'], { cwd: folder }).stdout.toString().trim() || 'local'
-  const committedAt = /^[a-f\d]{40}$/.test(commit)
-    ? Bun.spawnSync(['git', 'show', '-s', '--format=%cI', commit], { cwd: folder }).stdout.toString().trim()
-    : ''
+  // `git rev-parse HEAD` prints the literal `HEAD` in a repository with no commits, so check the shape.
+  const head = Bun.spawnSync(['git', 'rev-parse', 'HEAD'], { cwd: folder }).stdout.toString().trim()
+  const commit = /^[a-f\d]{40}$/.test(head) ? head : 'local'
+  const committedAt =
+    commit === 'local'
+      ? ''
+      : Bun.spawnSync(['git', 'show', '-s', '--format=%cI', commit], { cwd: folder }).stdout.toString().trim()
+  const sourceEpoch = Number(process.env.SOURCE_DATE_EPOCH)
   const release: Release = {
     manifest,
     build: {
       sdk: sdk.version,
       kit: kit.version,
-      // Immutable release metadata must be reproducible; use the source commit time rather than the build minute.
-      at: committedAt || new Date(0).toISOString(),
+      // Immutable release metadata must be reproducible, so the time is the source commit's, normalised to UTC
+      // so string and Date comparisons agree. Without history, SOURCE_DATE_EPOCH keeps it reproducible; failing
+      // that, the build minute. Never a fixed epoch: installs order same-version bundled releases by this time.
+      at: new Date(
+        committedAt || (Number.isSafeInteger(sourceEpoch) && sourceEpoch > 0 ? sourceEpoch * 1000 : Date.now())
+      ).toISOString(),
       commit,
       hash: digest.digest('hex').slice(0, 8)
     },
@@ -187,6 +195,10 @@ export async function buildApp(
         release: releaseId(r),
         sdk: r.build.sdk,
         bytes: r.files.find((f) => f.path === 'app.html')!.bytes,
+        // Without it the Store assumes the legacy icon-1024.png, which new releases no longer carry.
+        icon:
+          r.files.find((f) => f.path === 'icon-256.webp')?.path ??
+          r.files.find((f) => f.path.startsWith('icon-'))?.path,
         sha256
       }))
     }

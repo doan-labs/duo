@@ -14,10 +14,14 @@ let catalog: Catalog = { apps: {} }
 // The hosted site serves the curated catalog at /catalog; a local shell only has the bundled /cdn output.
 const DEFAULT_SOURCES = ['/catalog', '/cdn', '/preinstalled']
 const DUO_CATALOG = 'Duo catalog'
-const iconPath = (root: string, id: string, release: string, icon: string) =>
-  root === '/catalog' && icon === 'icon-1024.png'
-    ? `/catalog/thumbs/${id}/${release}/icon-256.webp`
-    : `${root}/apps/${id}/${release}/${icon}`
+const iconPath = (root: string, id: string, release: string, icon: string) => {
+  const path =
+    root === '/catalog' && icon === 'icon-1024.png'
+      ? `/catalog/thumbs/${id}/${release}/icon-256.webp`
+      : `${root}/apps/${id}/${release}/${icon}`
+  // The production build uploads these trees to the mirror before the site publishes.
+  return root === '/catalog' || root === '/preinstalled' ? cdnMirror(path) : path
+}
 const releaseBase = (root: string, id: string, release: string) => {
   const origin = `${root}/apps/${id}/${release}/`
   const mirror = root === '/catalog' || root === '/preinstalled' ? cdnMirror(origin) : origin

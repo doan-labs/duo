@@ -13,9 +13,13 @@ The hosted build also writes display derivatives for old catalog rows: when the 
 still carries only `icon-1024.png`, the website build creates
 `/catalog/thumbs/<id>/<version>+<hash>/icon-256.webp` outside the immutable release folder. Those
 thumbnails are rendering caches, never release files. In credentialed OpenShip production builds,
-`scripts/upload-cdn.py` mirrors immutable `/catalog/apps/`, `/preinstalled/apps/`, model, builder,
-video and thumbnail bytes to the public R2 bucket. The shell still reads catalog indexes from the
-origin and treats the mirror only as hash-checked byte storage with the origin as fallback.
+`scripts/upload-cdn.py` mirrors `/catalog/apps/`, `/preinstalled/apps/`, model, builder,
+blog media and thumbnail bytes to the public R2 bucket. Only release folders and builder files,
+whose keys name their content, are uploaded as `immutable`; blog media, the model and thumbnails
+can change under one key and revalidate daily. The Cloudflare credentials reach only that upload
+step, never the build that decodes community icons. The shell still reads catalog indexes from the
+origin and treats the mirror only as hash-checked byte storage with the origin as fallback; the
+browser builder checks its compiler files against digests recorded at build time the same way.
 
 ## Submission contract
 

@@ -1,5 +1,5 @@
 import { bytes, keyValid, PlatformError, valueValid } from '../../sdk/guards.ts'
-import { type CatalogRelease, releaseId } from '../../sdk/manifest.ts'
+import { type CatalogRelease, type Release, releaseId } from '../../sdk/manifest.ts'
 import { LIMITS } from '../../sdk/protocol.ts'
 import { firstPartyMirror } from './cdn.ts'
 import {
@@ -24,7 +24,7 @@ import {
   writeAuthority
 } from './database.ts'
 import { clearNotices } from './notifications.ts'
-import { download } from './releases.ts'
+import { Declined, download, laterBuild } from './releases.ts'
 import { emptyMeta } from './storage.ts'
 
 export const tabId = crypto.randomUUID()
@@ -139,19 +139,26 @@ export async function install(
     const seeded = await transaction(['marks'], 'readonly', (tx) => read<{ seeded?: boolean }>(tx, 'marks', id))
     // A rebuilt bundle is a new release id, so a changed preinstalled app re-seeds as a candidate.
     if (options.seeded && seeded?.seeded && (!listed || old?.current === listed.release)) return
+    // A stale tab must not turn its older bundled catalog into a downgrade. Decided from the
+    // metadata alone, so an older bundled release never costs its payload.
+    const installedRelease = options.seeded && old ? (await getRelease(old.current))?.release : undefined
+    const accept = installedRelease
+      ? (release: Release) => releaseId(release) === old!.current || laterBuild(release, installedRelease)
+      : undefined
     let bundle: StoredRelease
     try {
-      bundle = await download(base, id, listed, options.progress, false, mirror)
+      bundle = await download(base, id, listed, options.progress, false, mirror, accept)
     } catch (error) {
+      if (error instanceof Declined) return 'declined'
       if (!options.fallbackBase) throw error
-      bundle = await download(options.fallbackBase, id, listed, options.progress)
+      try {
+        bundle = await download(options.fallbackBase, id, listed, options.progress, false, false, accept)
+      } catch (fallbackError) {
+        if (fallbackError instanceof Declined) return 'declined'
+        throw fallbackError
+      }
     }
     const next = releaseId(bundle.release)
-    if (options.seeded && old && old.current !== next) {
-      const current = await getRelease(old.current)
-      // A stale tab must not turn its older bundled catalog into a downgrade.
-      if (current && Date.parse(current.release.build.at) >= Date.parse(bundle.release.build.at)) return
-    }
     await transaction(['installed', 'releases', 'marks'], 'readwrite', async (tx) => {
       const current = await read<Installed>(tx, 'installed', id)
       if (current?.generation !== old?.generation || current?.state === 'removing') throw new PlatformError('E_STALE')

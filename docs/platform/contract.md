@@ -980,7 +980,8 @@ under its own assets and installs them on first boot, offline. The web
 deployment serves the same files under `/preinstalled/` but does not download
 them at boot: opening a bundled app's scene installs or updates it through the
 same verified path. `/preinstalled/` is a network source like any other:
-offline reinstall on the web is not promised.
+offline reinstall on the web is not promised. An installed bundled app still opens
+when its bundled update cannot be fetched; only a first install needs the network.
 
 Accepted with change (R4): seeding writes `marks[id].seeded`. Current product behavior
 follows decision 70: preinstalled rows are system rows whether seeded or fetched through

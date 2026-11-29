@@ -1,13 +1,17 @@
 import sdk from '../../../sdk/README.md?raw'
-import { runtimeURL } from '../generated/builder-assets'
+import { runtimeSha256, runtimeURL } from '../generated/builder-assets'
 import { builderAsset } from './cdn'
 import type { ChatMessage } from './provider'
 import type { Message, Source } from './types'
 
 export async function prompt(source: Source, messages: Message[]): Promise<ChatMessage[]> {
-  const response = await fetch(builderAsset(runtimeURL), { credentials: 'omit' })
-  if (!response.ok) throw new Error('Duo reference unavailable')
-  const runtime = await response.json()
+  const runtime = JSON.parse(
+    new TextDecoder().decode(
+      await builderAsset(runtimeURL, runtimeSha256).catch(() => {
+        throw new Error('Duo reference unavailable')
+      })
+    )
+  )
   return [
     {
       role: 'system',

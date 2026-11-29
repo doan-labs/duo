@@ -14,15 +14,20 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
  */
 export function Film({ src, poster, chapters = [] }: { src: string; poster: string; chapters?: readonly Chapter[] }) {
   const video = useRef<HTMLVideoElement>(null)
-  const film = src.startsWith('/blog/') ? `https://cdn.duo.doan-labs.com${src}` : src
+  // Production builds play from the R2 mirror; dev serves the local file. Decided at build time so
+  // the server and client render the same src. A mirror miss falls back to the site's own copy.
+  const [mirrorFailed, setMirrorFailed] = useState(false)
+  const film =
+    import.meta.env.PROD && !mirrorFailed && src.startsWith('/blog/') ? `https://cdn.duo.doan-labs.com${src}` : src
   const [started, setStarted] = useState(false)
   const [t, setT] = useState(0)
   const [length, setLength] = useState(0)
 
-  // The metadata can land before hydration, and React never hears that event.
+  // The metadata, or an error, can land before hydration, and React never hears those events.
   useEffect(() => {
     const v = video.current
-    if (v && v.readyState > 0) setLength(v.duration)
+    if (v?.error) setMirrorFailed(true)
+    else if (v && v.readyState > 0) setLength(v.duration)
   }, [])
 
   const play = (at?: number) => {
@@ -53,6 +58,7 @@ export function Film({ src, poster, chapters = [] }: { src: string; poster: stri
           playsInline
           controls={started}
           onLoadedMetadata={(e) => setLength(e.currentTarget.duration)}
+          onError={() => setMirrorFailed(true)}
           onTimeUpdate={(e) => setT(e.currentTarget.currentTime)}
           {...stylex.props(styles.video)}
         />

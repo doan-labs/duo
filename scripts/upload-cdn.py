@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Upload immutable static payloads to the production R2 mirror.
+"""Upload static payloads to the production R2 mirror.
 
-The script is a no-op outside credentialed deployments. Objects are immutable by key;
-existing objects are skipped only when their MD5 entity tag matches the local bytes.
+The script is a no-op outside credentialed deployments. Release and builder keys are
+immutable by name; the rest revalidate daily (see cache_control). Existing objects are
+skipped only when their MD5 entity tag matches the local bytes.
 """
 
 import concurrent.futures
@@ -15,6 +16,7 @@ import mimetypes
 import os
 from pathlib import Path
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -24,7 +26,13 @@ CLIENT = ROOT / "packages/web/dist/client"
 BUCKET = os.environ.get("DUO_CDN_BUCKET", "duo-cdn")
 ACCOUNT = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
 TOKEN = os.environ.get("CLOUDFLARE_API_TOKEN", "")
-CACHE = "public, max-age=31536000, immutable"
+IMMUTABLE = "public, max-age=31536000, immutable"
+# Keys whose bytes can change without the key changing: blog media, the model, and display
+# thumbs derived by the current icon settings. They revalidate daily instead of never.
+REVALIDATED = "public, max-age=86400"
+# Release folders are named version+hash and builder files by content hash or compiler version,
+# so a key under these prefixes can only ever hold one body.
+IMMUTABLE_PREFIXES = ("catalog/apps/", "preinstalled/apps/", "builder/")
 TYPES = {
     ".avif": "image/avif",
     ".html": "text/html; charset=utf-8",
@@ -54,6 +62,10 @@ def items():
             for path in base.rglob("*"):
                 if path.is_file():
                     yield path, path.relative_to(CLIENT).as_posix()
+
+
+def cache_control(key: str) -> str:
+    return IMMUTABLE if key.startswith(IMMUTABLE_PREFIXES) else REVALIDATED
 
 
 def sign(key: bytes, msg: str) -> bytes:
@@ -100,7 +112,7 @@ class R2:
             "x-amz-content-sha256": payload,
             "x-amz-date": amz,
             "content-type": content_type,
-            "cache-control": CACHE,
+            "cache-control": cache_control(key),
         }
         if encoding:
             headers["content-encoding"] = encoding
@@ -142,15 +154,29 @@ def main():
             data = gzip.compress(data, compresslevel=9, mtime=0)
             encoding = "gzip"
         etag = hashlib.md5(data).hexdigest()
-        if existing.get(key, {}).get("etag", "").strip('"') == etag:
+        current = existing.get(key, {})
+        # Same bytes are skipped unless the listing shows a different cache policy, so objects
+        # first uploaded as immutable pick up the revalidated header once.
+        cached = (current.get("http_metadata") or {}).get("cacheControl")
+        if current.get("etag", "").strip('"') == etag and cached in (None, cache_control(key)):
             continue
         content_type = TYPES.get(path.suffix) or mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         uploads.append((key, data, content_type, encoding))
 
     def put(item):
         key, data, content_type, encoding = item
-        r2.put(key, data, content_type, encoding)
-        return key, len(data)
+        # A transient edge error on one of hundreds of objects should not fail the deployment.
+        for attempt in range(4):
+            try:
+                r2.put(key, data, content_type, encoding)
+                return key, len(data)
+            except urllib.error.HTTPError as error:
+                if error.code < 500 or attempt == 3:
+                    raise
+            except urllib.error.URLError:
+                if attempt == 3:
+                    raise
+            time.sleep(2**attempt)
 
     done = 0
     bytes_sent = 0
