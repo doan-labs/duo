@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readdir, rename, rm } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
+import { semver } from '../packages/sdk/compat.ts'
 import { documentPolicy } from '../packages/sdk/document-policy.ts'
 import { type Catalog, manifestValid, type Release, releaseId } from '../packages/sdk/manifest.ts'
 import { stylexPlugin } from '../stylex-plugin.ts'
@@ -163,7 +164,17 @@ export async function buildApp(
       const r: Release = JSON.parse(text)
       entries.push({ r, sha256: hash(text) })
     }
-    entries.sort((a, b) => b.r.build.at.localeCompare(a.r.build.at))
+    entries.sort((a, b) => {
+      const x = semver(a.r.manifest.version)!
+      const y = semver(b.r.manifest.version)!
+      return (
+        y.major - x.major ||
+        y.minor - x.minor ||
+        y.patch - x.patch ||
+        Date.parse(b.r.build.at) - Date.parse(a.r.build.at) ||
+        b.r.build.hash.localeCompare(a.r.build.hash)
+      )
+    })
     if (!entries.length) continue
     const { name, lane, author, repo, permissions } = entries[0]!.r.manifest
     index.apps[id] = {
