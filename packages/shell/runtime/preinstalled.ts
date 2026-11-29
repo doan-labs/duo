@@ -87,20 +87,37 @@ async function markBundledInstalls(index: Map<string, Bundled>) {
 
 /** The desktop bundle keeps its offline first-boot install; the web calls ensurePreinstalled on demand. */
 export async function seedPreinstalled() {
-  for (const [id, bundled] of await loadPreinstalled())
+  for (const [id, bundled] of await loadPreinstalled()) {
+    // An install of this id from another catalog is left alone: install would refuse the origin
+    // change, and boot awaits this loop.
+    const installed = await getInstalled(id)
+    if (installed && (installed.source ?? location.origin) !== location.origin) continue
     await install(id, bundled.base, bundled.release, {
       seeded: true,
       fallbackBase: bundled.fallbackBase,
       trustedMirror: bundled.fallbackBase !== undefined
     })
+  }
 }
+
+// One check per id at a time: reopening an app while its bundled update downloads joins that
+// download instead of fetching the same release twice.
+const inflight = new Map<string, Promise<void>>()
 
 /**
  * Install or update a bundled app when its scene is opened. An app that is already installed
  * launches what it has if the bundled update cannot be fetched: the update is an improvement,
  * never a precondition. Only a first install propagates its failure.
  */
-export async function ensurePreinstalled(id: string) {
+export function ensurePreinstalled(id: string) {
+  const running = inflight.get(id)
+  if (running) return running
+  const check = ensureOnce(id).finally(() => inflight.delete(id))
+  inflight.set(id, check)
+  return check
+}
+
+async function ensureOnce(id: string) {
   const installed = await getInstalled(id)
   // A Store or dev install is never a bundled update target, so it costs no index fetch.
   if (installed && (installed.source ?? location.origin) !== location.origin) return

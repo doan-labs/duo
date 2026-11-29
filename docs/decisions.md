@@ -2173,7 +2173,11 @@ taken 20 seconds in total, so the origin read keeps most of the compile budget. 
 display data, not code: they load from the mirror without a digest, with the same trust as
 the origin copy. The cost is accepted and named: whoever can write the bucket can swap a
 Store icon (an `<img>`, never code; the app it advertises still installs by hash) or the
-model's look until the next deploy. Only the 3.6 MB model document comes from the mirror.
+model's look until the next deploy. The same writer could also serve an oversized or
+hostile image body: an `<img>` has no size cap, so that is an availability risk to the Store
+page (bandwidth, decode memory), held by the browser's image sandbox and bounded by the
+model's 16 MB cap; content-addressed display keys with recorded sizes would close it and are
+deferred. Only the 3.6 MB model document comes from the mirror.
 three.js loads the textures it names through its image pipeline, which has no stall bound and
 resolves a failed image as an untextured material rather than an error, so nothing could fall
 back from a bad mirror texture. The shell therefore fetches the document itself and parses it
