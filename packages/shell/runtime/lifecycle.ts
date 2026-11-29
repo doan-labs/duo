@@ -162,7 +162,16 @@ export async function install(
   // must not hold a launch, which takes the same lock. The commit below re-checks what it read:
   // an activation or another install landing meanwhile makes it stale, and a background update
   // that loses this way is dropped and retried on the next open, which is the safe outcome.
-  const old = await getInstalled(id)
+  // Row and mark from one snapshot, so the commit's generation check sees what was decided against.
+  const [old, seeded] = await transaction(
+    ['installed', 'marks'],
+    'readonly',
+    async (tx) =>
+      [
+        await read<Installed>(tx, 'installed', id),
+        await read<{ seeded?: boolean; generation?: number }>(tx, 'marks', id)
+      ] as const
+  )
   const mirror = options.trustedMirror === true && firstPartyMirror(base)
   const source = mirror ? location.origin : new URL(base, location.href).origin
   if (old && (old.source ?? location.origin) !== source)
@@ -170,9 +179,6 @@ export async function install(
       'E_DENIED',
       `Installed from ${old.source ?? location.origin}; this catalog is ${source}. Updates must come from the app’s installed catalog origin. To switch, Remove App, then GET it from this catalog.`
     )
-  const seeded = await transaction(['marks'], 'readonly', (tx) =>
-    read<{ seeded?: boolean; generation?: number }>(tx, 'marks', id)
-  )
   // A rebuilt bundle is a new release id, so a changed preinstalled app re-seeds as a candidate.
   if (options.seeded && seeded?.seeded && (!listed || old?.current === listed.release)) return
   // A stale tab must not turn its older bundled catalog into a downgrade of the running
@@ -221,8 +227,8 @@ export async function install(
         throw new PlatformError('E_STALE', CHANGED)
       // No row then and none now can still hide an install and a removal in between: every
       // install bumps the mark's generation, which survives the removal, so a moved one is stale
-      // and a removed app is never brought back by a download that started before it. The mark
-      // was read after `old`; an install between the two reads leaves a row, caught above.
+      // and a removed app is never brought back by a download that started before it. Row and
+      // mark were read in one transaction, so no install can fall between them.
       if (
         !current &&
         ((await read<{ generation?: number }>(tx, 'marks', id))?.generation ?? 0) !== (seeded?.generation ?? 0)

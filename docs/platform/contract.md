@@ -898,7 +898,7 @@ Accepted with change (R4): **IndexedDB is the only authority.** Database
 | `legacy` | `id` | the snapshot of shell `localStorage` keys a migration imported |
 | `widgets` | `[ns, size]` | `WidgetSnapshot & { updatedAt: number; epoch: number }` |
 | `leases` | `[id, tabId]` | `{ views: number; heartbeat: number }` |
-| `marks` | `id` | `{ seeded?: true; migrated?: true }`, non-data markers that survive uninstall |
+| `marks` | `id` | `{ seeded?: true; migrated?: true; generation?: number }`, non-data markers that survive uninstall; `generation` is the last install or activation generation, read by the install commit (section 4.4) |
 
 ```ts
 export type Installed = {
