@@ -179,17 +179,18 @@ async function mirrorModel() {
     }
     // The unverified document cannot send the page to another host for its textures.
     const pinned = new THREE.LoadingManager()
-    const refused: string[] = []
+    let refused = 0
+    let firstRefused = ''
     pinned.setURLModifier((url) => {
       const pinnedUrl = pinnedTexture(url, location.origin)
-      if (pinnedUrl === REFUSED) refused.push(url)
+      if (pinnedUrl === REFUSED && !refused++) firstRefused = url
       return pinnedUrl
     })
     const model = await new Promise<THREE.Group>((resolve, reject) => {
       new USDLoader(pinned).parse(buffer.buffer, '/model/', resolve, reject)
     })
     // One line per parse, and loud: a refused material renders untextured.
-    if (refused.length) console.warn(`Refused ${refused.length} model textures outside /model/, first ${refused[0]}`)
+    if (refused) console.warn(`Refused ${refused} model textures outside /model/, first ${firstRefused}`)
     return model
   } finally {
     clearTimeout(timer)
