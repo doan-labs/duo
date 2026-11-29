@@ -54,6 +54,7 @@ for (const name of packages) {
       join(directory, 'tooling/build-app.ts'),
       builder.replaceAll('../packages/sdk/', '@doan-labs/duo-sdk/')
     )
+    await cp('scripts/display-icon.ts', join(directory, 'tooling/display-icon.ts'))
     await cp('stylex-plugin.ts', join(directory, 'stylex-plugin.ts'))
     await cp('OFFICIAL.txt', join(directory, 'OFFICIAL.txt'))
     const html = await Bun.file('packages/shell/index.html').text()
