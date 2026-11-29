@@ -2183,9 +2183,9 @@ resolves a failed image as an untextured material rather than an error, so nothi
 back from a bad mirror texture. The shell therefore fetches the document itself and parses it
 against the origin's `/model/`: the 1.8 MB of textures always load same-origin, exactly as
 before this decision. The loader passes an absolute texture path through unchanged, so the
-mirror parse pins every image request to the origin's `/model/` (anything else becomes an
-empty `data:` URL): a swapped document can change the model's geometry but cannot send the
-page to another host. The shell's own fetch aborts after 10 seconds without a byte, after
+mirror parse pins every image request to the origin's `/model/` (anything else, including an
+image embedded in the document, becomes an empty `data:` URL): a swapped document can change
+the model's geometry but cannot send the page to another host or hand it image bytes. The shell's own fetch aborts after 10 seconds without a byte, after
 two minutes in total or past 16 MB, and falls back to the origin, so a stalled mirror is cancelled,
 not left downloading beside the fallback,
 and its default credentials match the `crossorigin=anonymous` preload in `index.html`,
