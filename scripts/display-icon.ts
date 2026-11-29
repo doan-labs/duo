@@ -7,9 +7,13 @@ import { join } from 'node:path'
 export async function displayIcon(source: string) {
   const target = join(tmpdir(), `duo-icon-${crypto.randomUUID()}.webp`)
   const args = [source, '-resize', '256x256', '-quality', '90', `webp:${target}`]
-  const converted = ['magick', 'convert'].some((command) => spawnSync(command, args, { stdio: 'ignore' }).status === 0)
-  if (!converted) throw new Error('Icon resize requires ImageMagick (magick or convert)')
-  const data = new Uint8Array(await readFile(target))
-  await rm(target, { force: true })
-  return data
+  try {
+    const converted = ['magick', 'convert'].some(
+      (command) => spawnSync(command, args, { stdio: 'ignore' }).status === 0
+    )
+    if (!converted) throw new Error('Icon resize requires ImageMagick (magick or convert)')
+    return new Uint8Array(await readFile(target))
+  } finally {
+    await rm(target, { force: true })
+  }
 }

@@ -2093,26 +2093,36 @@ downgrade guard of decision 116 (`>=` on that time) froze every bundled app at w
 reader first installed. These rules replace it.
 
 Build time. A build with no reachable commit records `commit: 'local'`, never a fixed epoch.
-Its time is `SOURCE_DATE_EPOCH` when set; otherwise, when the deploy names the origin its
-previous build is served from (`DUO_PUBLISHED_ORIGIN`, set by `scripts/openship-build.sh`),
-a release whose content matches the published one keeps that `release.json` verbatim, and
-only new bytes take the build time. Every `build.at` is written as UTC so text and parsed
-comparisons agree. The mirror upload never replaces the body of a content-named key; a
-changed body there is reported and the shell's hash check falls back to the origin.
+Its time is `SOURCE_DATE_EPOCH` when set, else the build time. When the deploy names the
+origin its previous build is served from (`DUO_PUBLISHED_ORIGIN`, set by
+`scripts/openship-build.sh`), a release with the same identity (`version+hash`) and files as
+the published one keeps that `release.json` verbatim, with or without Git history: an
+unrelated commit, a kit bump or a manifest edit without a version bump never restamps a
+published payload (the last is warned about). Only a new version or new bytes publish new
+metadata, as the catalog publisher already requires. Every `build.at` is written as UTC so
+text and parsed comparisons agree. The mirror upload never replaces the body of a
+content-named key; changed bodies are listed at the end of the upload and the shell's hash
+check falls back to the origin.
 
 Ordering. The guard compares semantic version first (a prerelease precedes its stable
 version), then build time, then build hash, so every tab settles on the same release. An
-installed build with no real time (the legacy epoch releases) yields to any same-version
-build, while an untimed candidate never replaces a timed install. The guard holds against
-both the running release and a staged candidate, runs on the release metadata before the
-payload is fetched, and a tab remembers what it declined against what was installed.
+installed build with no real time (the legacy epoch releases) yields to any timed
+same-version build, while an untimed candidate never replaces a timed install; two untimed
+builds order by hash. The guard holds against both the running release and a staged
+candidate, runs on the release metadata before the payload is fetched, and a tab remembers
+what it declined against what was installed and staged. The build index, the catalog
+publisher and its rebuild dedupe share one comparator (`scripts/release-order.ts`) with the
+same order.
 
 Launch. A first install of a bundled app needs its bytes before launch. An installed one
 opens its current release at once; the bundled update downloads behind the session, stages
 as a candidate and activates on a later launch like any staged update. A failed update is
 logged and changes nothing, including on an integrity failure, whose bytes are never
-staged. A failed fetch of `/preinstalled/index.json` is retried by the next caller, and
-while it is unreachable the grid keeps every tile rather than pruning bundled ones.
+staged. A failed first install shows a plain retry message, not the raw error, and no
+Restore button, since there is nothing to restore. The fetch of `/preinstalled/index.json`
+gives up after 10 seconds so boot never waits on it; a failure is retried by the next
+caller after 30 seconds, and while the index is unreachable the grid keeps every tile
+rather than pruning bundled ones.
 
 System rows. Any same-origin install of a bundled id, by first open or Store GET, writes
 `marks[id].seeded`, so the App Store and Settings keep withholding Remove when the bundled
@@ -2121,9 +2131,16 @@ index cannot be fetched.
 Caches. This refines decisions 116 and 117 and the cache rule of decision 115: only release
 folders and builder files, whose keys name their content, are immutable on the mirror. Blog
 media, the model and display thumbnails revalidate daily. The builder verifies its compiler
-files against digests recorded at build time before using mirror bytes. The model and the
-Store's icons are display data, not code: they load from the mirror without a digest, with
-the same trust as the origin copy, and the model falls back to the origin when it fails.
+files against the sizes and digests recorded at build time, reading no more than that size,
+before using mirror bytes. The model and the Store's icons are display data, not code: they
+load from the mirror without a digest, with the same trust as the origin copy. The model
+falls back to the origin when the mirror fails or stalls for 15 seconds, and `index.html`
+preloads whichever of the two URLs `main.ts` loads first. A failed mirror image in the
+shell document falls back to the origin path. The upload sends the model after its
+textures, retries transient and rate-limit errors, and a failed upload warns without
+failing the deploy, since every reader has the origin fallback. The bucket must allow
+cross-origin GET from the site (it does today); without that, every mirror read falls back
+and the mirror saves nothing.
 
 CI and authors. App builds need ImageMagick for the display icon; the workflows that build
 apps install it when the runner lacks it, and the author guides list it.

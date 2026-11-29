@@ -3,7 +3,7 @@ import { packages, transform } from '@babel/standalone'
 import stylex from '@stylexjs/babel-plugin/lib/index.browser.js'
 import * as esbuild from 'esbuild-wasm'
 import { previewBundle } from '../../../sdk/builder-preview'
-import { runtimeSha256, runtimeURL, wasmSha256, wasmURL } from '../generated/builder-assets'
+import { runtimeBytes, runtimeSha256, runtimeURL, wasmBytes, wasmSha256, wasmURL } from '../generated/builder-assets'
 import { builderAsset } from './cdn'
 import { parseSource, type Runtime } from './types'
 
@@ -13,8 +13,8 @@ function runtime() {
   boot ??= (async () => {
     // Fetched and verified here rather than by esbuild, so the mirror can fall back to the origin.
     const [wasm, descriptor] = await Promise.all([
-      builderAsset(wasmURL, wasmSha256),
-      builderAsset(runtimeURL, runtimeSha256)
+      builderAsset(wasmURL, wasmSha256, wasmBytes),
+      builderAsset(runtimeURL, runtimeSha256, runtimeBytes)
     ])
     await esbuild.initialize({ wasmModule: await WebAssembly.compile(wasm), worker: false })
     return JSON.parse(new TextDecoder().decode(descriptor)) as Runtime

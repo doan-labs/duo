@@ -1,5 +1,5 @@
 import sdk from '../../../sdk/README.md?raw'
-import { runtimeSha256, runtimeURL } from '../generated/builder-assets'
+import { runtimeBytes, runtimeSha256, runtimeURL } from '../generated/builder-assets'
 import { builderAsset } from './cdn'
 import type { ChatMessage } from './provider'
 import type { Message, Source } from './types'
@@ -7,7 +7,7 @@ import type { Message, Source } from './types'
 export async function prompt(source: Source, messages: Message[]): Promise<ChatMessage[]> {
   const runtime = JSON.parse(
     new TextDecoder().decode(
-      await builderAsset(runtimeURL, runtimeSha256).catch(() => {
+      await builderAsset(runtimeURL, runtimeSha256, runtimeBytes).catch(() => {
         throw new Error('Duo reference unavailable')
       })
     )

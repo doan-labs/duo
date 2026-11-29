@@ -1,5 +1,6 @@
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useRef, useState } from 'react'
+import { CDN_ORIGIN } from '../builder/cdn'
 import { color, ease, font, radius } from '../tokens.stylex'
 
 /** `[seconds, label]`: where a chapter of the film starts. */
@@ -17,8 +18,7 @@ export function Film({ src, poster, chapters = [] }: { src: string; poster: stri
   // Production builds play from the R2 mirror; dev serves the local file. Decided at build time so
   // the server and client render the same src. A mirror miss falls back to the site's own copy.
   const [mirrorFailed, setMirrorFailed] = useState(false)
-  const film =
-    import.meta.env.PROD && !mirrorFailed && src.startsWith('/blog/') ? `https://cdn.duo.doan-labs.com${src}` : src
+  const film = import.meta.env.PROD && !mirrorFailed && src.startsWith('/blog/') ? `${CDN_ORIGIN}${src}` : src
   const [started, setStarted] = useState(false)
   const [t, setT] = useState(0)
   const [length, setLength] = useState(0)

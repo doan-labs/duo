@@ -165,7 +165,8 @@ export async function install(
           if (stored) held.push(stored.release)
         }
     const accept = held.length
-      ? (release: Release) => releaseId(release) === old!.current || held.every((kept) => laterBuild(release, kept))
+      ? (release: Release) =>
+          [old!.current, old!.candidate].includes(releaseId(release)) || held.every((kept) => laterBuild(release, kept))
       : undefined
     let bundle: StoredRelease
     try {

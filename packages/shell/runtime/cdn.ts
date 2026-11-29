@@ -6,6 +6,23 @@ export function cdnMirror(path: string) {
   return globalThis.location?.hostname === 'duo.doan-labs.com' && path.startsWith('/') ? `${CDN_ORIGIN}${path}` : path
 }
 
+/**
+ * Store and Settings icons point at the mirror. Those apps render in this document, so one
+ * capture listener (image errors do not bubble) moves any failed mirror image to the site's own
+ * copy, without every <img> having to know about the mirror.
+ */
+export function mirrorImageFallback() {
+  document.addEventListener(
+    'error',
+    (event) => {
+      const img = event.target
+      if (img instanceof HTMLImageElement && img.src.startsWith(`${CDN_ORIGIN}/`))
+        img.src = img.src.slice(CDN_ORIGIN.length)
+    },
+    true
+  )
+}
+
 export function firstPartyMirror(url: string) {
   return globalThis.location?.hostname === 'duo.doan-labs.com' && new URL(url, location.href).origin === CDN_ORIGIN
 }

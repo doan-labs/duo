@@ -33,6 +33,7 @@ REVALIDATED = "public, max-age=86400"
 # Release folders are named version+hash and builder files by content hash or compiler version,
 # so a key under these prefixes can only ever hold one body.
 IMMUTABLE_PREFIXES = ("catalog/apps/", "preinstalled/apps/", "builder/")
+MODEL = "model/v2/iPhone_Duo_Render.usdc"
 TYPES = {
     ".avif": "image/avif",
     ".html": "text/html; charset=utf-8",
@@ -68,6 +69,20 @@ def items():
 
 def cache_control(key: str) -> str:
     return IMMUTABLE if key.startswith(IMMUTABLE_PREFIXES) else REVALIDATED
+
+
+def retried(call):
+    """A transient edge error or rate limit on one of hundreds of requests should not fail the deploy."""
+    for attempt in range(4):
+        try:
+            return call()
+        except urllib.error.HTTPError as error:
+            if (error.code < 500 and error.code != 429) or attempt == 3:
+                raise
+        except OSError:  # URLError, socket timeouts and resets
+            if attempt == 3:
+                raise
+        time.sleep(2**attempt)
 
 
 def sign(key: bytes, msg: str) -> bytes:
@@ -149,6 +164,7 @@ def main():
     r2 = R2()
     existing = r2.existing()
     uploads = []
+    conflicts = []
     seen = set()
     for path, key in sorted(set(items())):
         if key in seen:
@@ -156,7 +172,7 @@ def main():
         seen.add(key)
         data = path.read_bytes()
         encoding = None
-        if key == "model/v2/iPhone_Duo_Render.usdc":
+        if key == MODEL:
             data = gzip.compress(data, compresslevel=9, mtime=0)
             encoding = "gzip"
         etag = hashlib.md5(data).hexdigest()
@@ -164,40 +180,39 @@ def main():
         if stored and stored != etag and cache_control(key) == IMMUTABLE:
             # A content-named key never changes body: browsers and the edge may hold the old one
             # for a year. Keep it; the shell's hash check falls back to the origin's copy.
-            print(f"cdn: {key} changed under an immutable key; kept the published object", file=sys.stderr)
+            conflicts.append(key)
             continue
         if stored == etag:
             # Same bytes. Content-named keys are done; the few revalidated ones are re-sent only
             # when their stored header differs, so objects first uploaded as immutable get fixed once.
-            if cache_control(key) == IMMUTABLE or r2.cache_header(key) == REVALIDATED:
+            if cache_control(key) == IMMUTABLE or retried(lambda: r2.cache_header(key)) == REVALIDATED:
                 continue
         content_type = TYPES.get(path.suffix) or mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         uploads.append((key, data, content_type, encoding))
 
     def put(item):
         key, data, content_type, encoding = item
-        # A transient edge error on one of hundreds of objects should not fail the deployment.
-        for attempt in range(4):
-            try:
-                r2.put(key, data, content_type, encoding)
-                return key, len(data)
-            except urllib.error.HTTPError as error:
-                if error.code < 500 or attempt == 3:
-                    raise
-            except OSError:  # URLError, socket timeouts and resets
-                if attempt == 3:
-                    raise
-            time.sleep(2**attempt)
+        retried(lambda: r2.put(key, data, content_type, encoding))
+        return len(data)
 
+    # The model names its textures by relative path, so it goes up only after they all have:
+    # a reader never gets a body pointing at textures the mirror does not hold yet.
+    waves = [[u for u in uploads if u[0] != MODEL], [u for u in uploads if u[0] == MODEL]]
     done = 0
     bytes_sent = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-        for key, size in pool.map(put, uploads):
-            done += 1
-            bytes_sent += size
-            if done % 50 == 0:
-                print(f"cdn: {done}/{len(uploads)} objects")
-    print(f"cdn: uploaded {done} changed objects ({bytes_sent} bytes); {len(seen) - done} unchanged")
+        for wave in waves:
+            for size in pool.map(put, wave):
+                done += 1
+                bytes_sent += size
+                if done % 50 == 0:
+                    print(f"cdn: {done}/{len(uploads)} objects")
+    print(f"cdn: uploaded {done} changed objects ({bytes_sent} bytes); {len(seen) - done - len(conflicts)} unchanged")
+    if conflicts:
+        # Readers still get these from the origin after a failed hash check, one wasted request each.
+        print(f"cdn: {len(conflicts)} immutable keys changed bytes and kept the published object:", file=sys.stderr)
+        for key in conflicts:
+            print(f"cdn:   {key}", file=sys.stderr)
     return 0
 
 

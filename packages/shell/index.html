@@ -5,6 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>iPhone Duo</title>
     <link rel="icon" href="../../public/icon.svg" type="image/svg+xml" />
+    <!-- The body of the phone, fetched by main.ts. Asked for here so it downloads while the
+         module graph is still being parsed rather than after it. The URL must be the one main.ts
+         loads first (MODEL_MIRROR there): the R2 mirror in production, the origin elsewhere. -->
+    <script>
+      {
+        const link = document.createElement('link')
+        link.rel = 'preload'
+        link.as = 'fetch'
+        link.crossOrigin = 'anonymous'
+        link.href =
+          location.hostname === 'duo.doan-labs.com'
+            ? 'https://cdn.duo.doan-labs.com/model/v2/iPhone_Duo_Render.usdc'
+            : '/model/iPhone_Duo_Render.usdc'
+        document.head.append(link)
+      }
+    </script>
     <style>
       /* Everything in a layer: StyleX emits layered CSS and unlayered rules
          would beat it regardless of specificity. `reset` is declared first so

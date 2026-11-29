@@ -16,7 +16,8 @@ const marked = new Set<string>()
 /** The catalog of sandbox apps bundled with the shell. Bytes download on first launch, not at boot. */
 export function loadPreinstalled() {
   loading ??= (async () => {
-    const response = await fetch('/preinstalled/index.json')
+    // Bounded: boot awaits this, and a stalled response must not hold the grid.
+    const response = await fetch('/preinstalled/index.json', { signal: AbortSignal.timeout(10000) })
     if (!response.ok) throw new Error('Preinstalled catalog unavailable')
     const catalog: Catalog = await response.json()
     const bundled = new Map<string, Bundled>()
@@ -33,12 +34,18 @@ export function loadPreinstalled() {
   // A failed fetch must not stick for the life of the tab: the next caller tries again.
   loading.catch(() => {
     loading = undefined
+    failedAt = Date.now()
   })
   return loading
 }
+let failedAt = 0
 
-/** The bundled ids, or none while the index is unreachable: callers treat a miss as "not bundled". */
+/**
+ * The bundled ids, or none while the index is unreachable: callers treat a miss as "not bundled".
+ * Store syncs run on every progress tick, so a recent failure answers without another request.
+ */
 export async function preinstalledApps() {
+  if (!loading && Date.now() - failedAt < 30000) return new Map<string, Bundled>()
   return loadPreinstalled().catch(() => new Map<string, Bundled>())
 }
 
@@ -62,7 +69,7 @@ export async function ensurePreinstalled(id: string) {
   try {
     const bundled = (await loadPreinstalled()).get(id)
     // Keyed on what is installed too: a decline only holds against the release it lost to.
-    const decision = `${id}@${installed?.current ?? ''}>${bundled?.release.release}`
+    const decision = `${id}@${installed?.current ?? ''}+${installed?.candidate ?? ''}>${bundled?.release.release}`
     if (!bundled || declined.has(decision)) return
     if (installed && (installed.source ?? location.origin) !== location.origin) return
     // A same-origin install of a bundled id is a system row whichever path brought its bytes.

@@ -64,10 +64,12 @@ export function laterBuild(next: Release, current: Release) {
   if (order) return order > 0
   const x = Date.parse(next.build.at)
   const y = Date.parse(current.build.at)
-  // An installed build with no real time is replaced by anything; an untimed candidate never
+  // An installed build with no real time is replaced by any timed one; an untimed candidate never
   // replaces a timed install, so a stale tab cannot push a legacy build back over a new one.
-  if (!(y > 0)) return true
-  if (!(x > 0)) return false
+  // Two untimed builds fall to the hash, so the order stays one-way.
+  if (!(y > 0) && x > 0) return true
+  if (!(x > 0) && y > 0) return false
+  if (!(x > 0)) return next.build.hash > current.build.hash
   // Equal times (one commit, rebuilt against a newer kit) break on the build hash, as the
   // catalog's own ordering does, so every tab settles on the same release.
   return x > y || (x === y && next.build.hash > current.build.hash)

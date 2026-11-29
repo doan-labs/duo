@@ -198,7 +198,12 @@ export async function session(id: string, arg?: string, force = false) {
       // activates on a later launch like any staged update.
       const bundled = !id.startsWith('dev:')
       const installed = bundled && (await getInstalled(id))
-      if (bundled && !installed) await ensurePreinstalled(id)
+      if (bundled && !installed)
+        await ensurePreinstalled(id).catch((error) => {
+          console.warn(`First install of ${id} failed`, error)
+          // A raw fetch or hash error means nothing on the sheet; the detail stays in the console.
+          throw new PlatformError('E_STORAGE', "Couldn't download this app. Check the connection and try again.")
+        })
       const app = await launchAttempt(id, force)
       const bundle = development.get(id)?.bundle ?? (await getRelease(app.current))
       if (!bundle || (!development.has(id) && bundle.release.manifest.id !== id)) {

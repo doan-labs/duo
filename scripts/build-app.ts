@@ -1,21 +1,22 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readdir, rename, rm } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
-import { semver } from '../packages/sdk/compat.ts'
 import { documentPolicy } from '../packages/sdk/document-policy.ts'
 import { type Catalog, manifestValid, type Release, releaseId } from '../packages/sdk/manifest.ts'
 import { stylexPlugin } from '../stylex-plugin.ts'
 import { displayIcon } from './display-icon.ts'
+import { compareReleases } from './release-order.ts'
 
 const root = resolve(import.meta.dir, '..')
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex')
 const base64Hash = (data: string) => createHash('sha256').update(data).digest('base64')
 
 /**
- * A build without Git history has no reproducible time, so the same bytes would get a new
- * release.json on every deploy under an immutable URL. When the deploy names the origin its
- * previous build is served from (DUO_PUBLISHED_ORIGIN), an identical published release keeps
- * its metadata verbatim; only genuinely new bytes take a new time.
+ * release.json lives under an immutable `version+hash` URL, but its time, commit and toolchain
+ * fields can change while the payload does not (no Git history, an unrelated commit, a kit bump).
+ * When the deploy names the origin its previous build is served from (DUO_PUBLISHED_ORIGIN), a
+ * published release with this identity and these files keeps its metadata verbatim; only a new
+ * version or new bytes take new metadata.
  */
 async function publishedRelease(release: Release) {
   const origin = process.env.DUO_PUBLISHED_ORIGIN
@@ -26,8 +27,21 @@ async function publishedRelease(release: Release) {
     if (!response.ok) return undefined
     const text = await response.text()
     const live: Release = JSON.parse(text)
-    const timeless = (r: Release) => JSON.stringify({ ...r, build: { ...r.build, at: '', commit: '' } })
-    return timeless(live) === timeless(release) ? { text, release: live } : undefined
+    // The identity (version and payload hash) names one immutable object. Same payload, same
+    // metadata, whatever the commit, toolchain or manifest prose now says: only a version bump or
+    // new bytes publish new metadata, as the catalog publisher already requires.
+    if (
+      live.manifest?.id !== release.manifest.id ||
+      releaseId(live) !== releaseId(release) ||
+      JSON.stringify(live.files) !== JSON.stringify(release.files)
+    )
+      return undefined
+    const prose = (r: Release) => JSON.stringify({ ...r, build: { ...r.build, at: '', commit: '' } })
+    if (prose(live) !== prose(release))
+      console.warn(
+        `${release.manifest.id}@${releaseId(release)}: metadata changed without a version bump; kept the published release`
+      )
+    return { text, release: live }
   } catch {
     return undefined
   }
@@ -170,8 +184,10 @@ export async function buildApp(
     },
     files: [...files].map(([path, data]) => ({ path, bytes: data.length, sha256: hash(data) }))
   }
-  const published = commit === 'local' ? await publishedRelease(release) : undefined
-  if (published) release.build = published.release.build
+  // Every deploy, with or without history: an unrelated commit or a kit bump must not restamp a
+  // payload that is already published under this identity.
+  const published = await publishedRelease(release)
+  if (published) Object.assign(release, { manifest: published.release.manifest, build: published.release.build })
   const output = resolve(options.output ?? join(root, 'dist/cdn'))
   const target = join(output, 'apps', manifest.id, releaseId(release))
   if (await Bun.file(join(target, 'release.json')).exists())
@@ -181,7 +197,7 @@ export async function buildApp(
   try {
     for (const [path, data] of files) await Bun.write(join(temp, path), data)
     await Bun.write(join(temp, 'release.json'), published?.text ?? JSON.stringify(release, null, 2))
-    await Bun.write(join(temp, 'manifest.json'), JSON.stringify(manifest, null, 2))
+    await Bun.write(join(temp, 'manifest.json'), JSON.stringify(release.manifest, null, 2))
     await rename(temp, target)
   } catch (e) {
     await rm(temp, { recursive: true, force: true })
@@ -197,17 +213,7 @@ export async function buildApp(
       const r: Release = JSON.parse(text)
       entries.push({ r, sha256: hash(text) })
     }
-    entries.sort((a, b) => {
-      const x = semver(a.r.manifest.version)!
-      const y = semver(b.r.manifest.version)!
-      return (
-        y.major - x.major ||
-        y.minor - x.minor ||
-        y.patch - x.patch ||
-        Date.parse(b.r.build.at) - Date.parse(a.r.build.at) ||
-        b.r.build.hash.localeCompare(a.r.build.hash)
-      )
-    })
+    entries.sort((a, b) => compareReleases(a.r, b.r))
     if (!entries.length) continue
     const { name, lane, author, repo, permissions } = entries[0]!.r.manifest
     index.apps[id] = {

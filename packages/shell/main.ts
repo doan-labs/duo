@@ -15,6 +15,7 @@ import { mountHud } from './hud.tsx'
 import { isDesktop } from './native.ts'
 import { os } from './os.tsx'
 import { startBuilderPreview } from './runtime/builder-preview.ts'
+import { CDN_ORIGIN, cdnMirror, mirrorImageFallback } from './runtime/cdn.ts'
 import { updateDisplays } from './runtime/display.ts'
 import { subscribeWidgets, widgetSnapshot } from './runtime/widgets.tsx'
 import { screen } from './screen.ts'
@@ -127,13 +128,25 @@ announce({ live: true })
 // The 3.6 MB body is the long pole. It starts when the shell itself is mounted;
 // embedding pages mount that shell only once the device enters the viewport. Production
 // reads it from R2 first so a cache fill does not have to cross the static origin again.
-const cdn = !isDesktop && location.hostname === 'duo.doan-labs.com' ? 'https://cdn.duo.doan-labs.com' : ''
+mirrorImageFallback()
+// index.html preloads the same URL, so the two must change together.
+const MODEL_MIRROR = cdnMirror('/model/v2/iPhone_Duo_Render.usdc')
 const modelLoad = (async () => {
-  if (cdn) {
+  if (!isDesktop && MODEL_MIRROR.startsWith(CDN_ORIGIN)) {
     try {
-      return await new USDLoader().loadAsync(`${cdn}/model/v2/iPhone_Duo_Render.usdc`)
+      // A stall, not a total, time limit: a slow but moving download is still the fastest copy.
+      return await new Promise<Awaited<ReturnType<USDLoader['loadAsync']>>>((resolve, reject) => {
+        let timer = setTimeout(() => reject(new Error('Model mirror stalled')), 15000)
+        new USDLoader()
+          .loadAsync(MODEL_MIRROR, () => {
+            clearTimeout(timer)
+            timer = setTimeout(() => reject(new Error('Model mirror stalled')), 15000)
+          })
+          .then(resolve, reject)
+          .finally(() => clearTimeout(timer))
+      })
     } catch {
-      // The origin copy remains the deployment fallback while the CDN custom hostname provisions.
+      // The origin copy stays the fallback for a miss, an outage or a stall.
     }
   }
   return new USDLoader().loadAsync('/model/iPhone_Duo_Render.usdc')

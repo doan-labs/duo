@@ -18,5 +18,9 @@ python3 -m venv /tmp/usd
 /tmp/usd/bin/python scripts/prepare-model.py
 bun run build
 (cd packages/web && bun run build)
-CLOUDFLARE_ACCOUNT_ID="$cdn_account" CLOUDFLARE_API_TOKEN="$cdn_token" python3 scripts/upload-cdn.py
+# The mirror is a cache: every reader falls back to this site's own copy, so a failed upload
+# warns instead of blocking the deploy. The model goes up last, so a partial run never leaves it
+# pointing at missing textures.
+CLOUDFLARE_ACCOUNT_ID="$cdn_account" CLOUDFLARE_API_TOKEN="$cdn_token" python3 scripts/upload-cdn.py ||
+  echo "cdn: mirror upload failed; the site serves its own copies until the next deploy" >&2
 chown -R 1000:1000 packages/web/dist/client
