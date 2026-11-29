@@ -2098,7 +2098,12 @@ origin its previous build is served from (`DUO_PUBLISHED_ORIGIN`, set by
 `scripts/openship-build.sh`), a release with the same identity (`version+hash`) and files as
 the published one keeps that `release.json` verbatim, with or without Git history: an
 unrelated commit, a kit bump or a manifest edit without a version bump never restamps a
-published payload (the last is warned about). Only a new version or new bytes publish new
+published payload (the last is warned about, and a permissions change fails the build,
+since keeping the published grants would silently drop a new one). The display icon is
+re-encoded each build and WebP bytes can change with the build machine's ImageMagick, so a
+release of the same version with the same `app.html` lends its published icon (checked
+against its digest): the identity follows the code, not the encoder, and a new icon needs a
+version bump like other metadata. Only a new version or new bytes publish new
 metadata, as the catalog publisher already requires. Every `build.at` is written as UTC so
 text and parsed comparisons agree. The mirror upload never replaces the body of a
 content-named key; changed bodies are listed at the end of the upload and the shell's hash
@@ -2134,7 +2139,8 @@ media, the model and display thumbnails revalidate daily. The builder verifies i
 files against the sizes and digests recorded at build time, reading no more than that size,
 before using mirror bytes. The model and the Store's icons are display data, not code: they
 load from the mirror without a digest, with the same trust as the origin copy. The model
-falls back to the origin when the mirror fails or stalls for 15 seconds, and `index.html`
+falls back to the origin when the mirror fails or stalls for 15 seconds (the loader cannot
+be cancelled, so a stalled mirror request is abandoned rather than aborted), and `index.html`
 preloads whichever of the two URLs `main.ts` loads first. A failed mirror image in the
 shell document falls back to the origin path. The upload sends the model after its
 textures, retries transient and rate-limit errors, and a failed upload warns without

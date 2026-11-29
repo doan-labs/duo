@@ -16,7 +16,9 @@ bun run --filter '@doan-labs/*' typecheck
 cargo shell-check
 ```
 
-Prepare the model once: `pip install usd-core && python3 scripts/prepare-model.py`.
+Prepare the model once: `pip install usd-core pillow && python3 scripts/prepare-model.py`.
+It caches Apple's USDZ in `.cache/` (never in `public/`, which ships), so a re-run does not
+download it again.
 Native production: from `packages/shell`, run `bun x tauri build --debug --no-bundle`.
 Workspace consumers own runtime dependencies; root owns tools, public assets and caches.
 

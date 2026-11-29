@@ -45,8 +45,13 @@ let failedAt = 0
  * Store syncs run on every progress tick, so a recent failure answers without another request.
  */
 export async function preinstalledApps() {
-  if (!loading && Date.now() - failedAt < 30000) return new Map<string, Bundled>()
-  return loadPreinstalled().catch(() => new Map<string, Bundled>())
+  return (await bundledIndex()) ?? new Map<string, Bundled>()
+}
+
+/** The index, or undefined while it is unreachable (a recent failure answers without a request). */
+export async function bundledIndex() {
+  if (!loading && Date.now() - failedAt < 30000) return undefined
+  return loadPreinstalled().catch(() => undefined)
 }
 
 /** The desktop bundle keeps its offline first-boot install; the web calls ensurePreinstalled on demand. */

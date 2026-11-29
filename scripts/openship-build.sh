@@ -16,7 +16,7 @@ unset CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN
 python3 -m venv /tmp/usd
 /tmp/usd/bin/pip install -q usd-core pillow
 /tmp/usd/bin/python scripts/prepare-model.py
-bun run build
+# The site build runs the shell build itself (packages/web/scripts/simulator.ts).
 (cd packages/web && bun run build)
 # The mirror is a cache: every reader falls back to this site's own copy, so a failed upload
 # warns instead of blocking the deploy. The model goes up last, so a partial run never leaves it

@@ -22,29 +22,62 @@ async function publishedRelease(release: Release) {
   const origin = process.env.DUO_PUBLISHED_ORIGIN
   if (!origin) return undefined
   const url = `${origin}/preinstalled/apps/${release.manifest.id}/${encodeURIComponent(releaseId(release))}/release.json`
+  let text: string
+  let live: Release
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(15000) })
     if (!response.ok) return undefined
-    const text = await response.text()
-    const live: Release = JSON.parse(text)
-    // The identity (version and payload hash) names one immutable object. Same payload, same
-    // metadata, whatever the commit, toolchain or manifest prose now says: only a version bump or
-    // new bytes publish new metadata, as the catalog publisher already requires.
-    if (
-      live.manifest?.id !== release.manifest.id ||
-      releaseId(live) !== releaseId(release) ||
-      JSON.stringify(live.files) !== JSON.stringify(release.files)
-    )
-      return undefined
-    const prose = (r: Release) => JSON.stringify({ ...r, build: { ...r.build, at: '', commit: '' } })
-    if (prose(live) !== prose(release))
-      console.warn(
-        `${release.manifest.id}@${releaseId(release)}: metadata changed without a version bump; kept the published release`
-      )
-    return { text, release: live }
+    text = await response.text()
+    live = JSON.parse(text)
   } catch {
     return undefined
   }
+  // The identity (version and payload hash) names one immutable object. Same payload, same
+  // metadata, whatever the commit, toolchain or manifest prose now says: only a version bump or
+  // new bytes publish new metadata, as the catalog publisher already requires.
+  if (
+    live.manifest?.id !== release.manifest.id ||
+    releaseId(live) !== releaseId(release) ||
+    JSON.stringify(live.files) !== JSON.stringify(release.files)
+  )
+    return undefined
+  const name = `${release.manifest.id}@${releaseId(release)}`
+  // Keeping the published grants would silently drop a newly requested one; that needs a version.
+  if (JSON.stringify(live.manifest.permissions ?? []) !== JSON.stringify(release.manifest.permissions ?? []))
+    throw new Error(`${name}: permissions changed without a version bump`)
+  const prose = (r: Release) => JSON.stringify({ ...r, build: { ...r.build, at: '', commit: '' } })
+  if (prose(live) !== prose(release))
+    console.warn(`${name}: metadata changed without a version bump; kept the published release`)
+  return { text, release: live }
+}
+
+/**
+ * The display icon is re-encoded each build, and WebP output can change with the ImageMagick on
+ * the build machine. Its bytes are part of the release hash, so an encoder upgrade alone would
+ * mint a new identity for an unchanged app and send every reader a same-version update. When a
+ * published release of this version carries the same app.html, its icon is reused (verified
+ * against that release's digest): the identity then follows the code, and a new icon needs a
+ * version bump, like any other metadata.
+ */
+async function publishedIcon(id: string, version: string, pageSha256: string) {
+  const origin = process.env.DUO_PUBLISHED_ORIGIN
+  if (!origin) return undefined
+  const get = (path: string) => fetch(`${origin}/preinstalled/${path}`, { signal: AbortSignal.timeout(15000) })
+  try {
+    const index: Catalog = await (await get('index.json')).json()
+    for (const { release } of index.apps[id]?.releases ?? []) {
+      if (!release.startsWith(`${version}+`)) continue
+      const base = `apps/${id}/${encodeURIComponent(release)}`
+      const live: Release = await (await get(`${base}/release.json`)).json()
+      const icon = live.files.find((f) => f.path === 'icon-256.webp')
+      if (live.files.find((f) => f.path === 'app.html')?.sha256 !== pageSha256 || !icon) continue
+      const bytes = new Uint8Array(await (await get(`${base}/icon-256.webp`)).arrayBuffer())
+      if (hash(bytes) === icon.sha256) return bytes
+    }
+  } catch {
+    // Unreachable or unexpected: encode the icon here, as a first build would.
+  }
+  return undefined
 }
 
 const htmlAttribute = (value: string) =>
@@ -151,9 +184,14 @@ export async function buildApp(
     view.getUint32(20) !== 1024
   )
     throw new Error('Icon must be a 1024px square PNG')
+  const page = new TextEncoder().encode(html)
   const files = new Map<string, Uint8Array>([
-    ['app.html', new TextEncoder().encode(html)],
-    ['icon-256.webp', await displayIcon(join(folder, manifest.icon))]
+    ['app.html', page],
+    [
+      'icon-256.webp',
+      (await publishedIcon(manifest.id, manifest.version, hash(page))) ??
+        (await displayIcon(join(folder, manifest.icon)))
+    ]
   ])
   const sdk = await Bun.file(join(sdkRoot, 'package.json')).json()
   const kit = await Bun.file(join(kitRoot, 'package.json')).json()

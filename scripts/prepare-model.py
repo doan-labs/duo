@@ -23,7 +23,12 @@ for stale in textures.iterdir():
     if stale.is_file():
         stale.unlink()
 
-model = assets / "iPhone_Duo_Star_White.usdz"
+# The source archive is cached outside public/, which ships whole with the site: a re-run
+# reuses it instead of downloading Apple's file again, and it is never published.
+cache = Path(__file__).resolve().parents[1] / ".cache"
+cache.mkdir(exist_ok=True)
+model = cache / "iPhone_Duo_Star_White.usdz"
+(assets / model.name).unlink(missing_ok=True)  # left there by earlier versions of this script
 model_url = "https://www.apple.com/105/media/us/iphone-duo/2026/9305e4b9-72d9-4c05-9381-b572adadd5e5/ar/iPhone_Duo_e-sim_Star-White_Variant.usdz"
 if not model.exists():
     print("Downloading the Apple reference model...", flush=True)
@@ -57,6 +62,5 @@ for prim in flattened.Traverse():
                 filename = webp
             attribute.Set(Sdf.AssetPath(f"textures/{filename}"))
 flattened.GetRootLayer().Export(str(assets / "iPhone_Duo_Render.usdc"))
-model.unlink()
 
 print("Model ready in public/model.")

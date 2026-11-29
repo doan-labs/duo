@@ -68,12 +68,12 @@ export function Sandbox({ id, os, wide, side }: { id: string; os: Os; wide: bool
           development.get(id)?.src
         )
       })
-      .catch((e) => {
+      .catch(async (e) => {
         previewState(id, '', 'revoked', String(e.message))
-        void getInstalled(id).then((app) => {
-          if (!disposed) setRestorable(!!app)
-        })
+        // Looked up before the sheet shows, so Restore never flashes for a failed first install.
+        const installed = await getInstalled(id).catch(() => undefined)
         if (!disposed) {
+          setRestorable(!!installed?.recovery)
           setError(true)
           setStatus(String(e.message))
         }

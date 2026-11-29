@@ -129,10 +129,15 @@ announce({ live: true })
 // embedding pages mount that shell only once the device enters the viewport. Production
 // reads it from R2 first so a cache fill does not have to cross the static origin again.
 mirrorImageFallback()
-// index.html preloads the same URL, so the two must change together.
+const MODEL_ORIGIN = '/model/iPhone_Duo_Render.usdc'
 const MODEL_MIRROR = cdnMirror('/model/v2/iPhone_Duo_Render.usdc')
+const fromMirror = !isDesktop && MODEL_MIRROR.startsWith(CDN_ORIGIN)
+// index.html preloads the first URL before this module runs; a drift costs a second 3.6 MB fetch.
+const preloaded = document.querySelector<HTMLLinkElement>('link[rel="preload"][as="fetch"]')?.href
+const first = new URL(fromMirror ? MODEL_MIRROR : MODEL_ORIGIN, location.href).href
+if (preloaded !== first) console.warn(`index.html preloads ${preloaded} but the model loads ${first}`)
 const modelLoad = (async () => {
-  if (!isDesktop && MODEL_MIRROR.startsWith(CDN_ORIGIN)) {
+  if (fromMirror) {
     try {
       // A stall, not a total, time limit: a slow but moving download is still the fastest copy.
       return await new Promise<Awaited<ReturnType<USDLoader['loadAsync']>>>((resolve, reject) => {
@@ -149,7 +154,7 @@ const modelLoad = (async () => {
       // The origin copy stays the fallback for a miss, an outage or a stall.
     }
   }
-  return new USDLoader().loadAsync('/model/iPhone_Duo_Render.usdc')
+  return new USDLoader().loadAsync(MODEL_ORIGIN)
 })()
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })

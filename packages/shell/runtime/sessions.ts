@@ -1,3 +1,4 @@
+import { REQUIRES_PLATFORM } from '../../sdk/compat.ts'
 import { bytes, PlatformError } from '../../sdk/guards.ts'
 import { type Change, type Evt, LIMITS, type ViewInfo } from '../../sdk/protocol.ts'
 import { changes, getInstalled, getRelease, type Installed, type StoredRelease } from './database.ts'
@@ -201,7 +202,9 @@ export async function session(id: string, arg?: string, force = false) {
       if (bundled && !installed)
         await ensurePreinstalled(id).catch((error) => {
           console.warn(`First install of ${id} failed`, error)
-          // A raw fetch or hash error means nothing on the sheet; the detail stays in the console.
+          // "Needs a newer platform" is actionable and stays. A raw fetch or hash error means
+          // nothing on the sheet; that detail stays in the console.
+          if (error instanceof Error && error.message === REQUIRES_PLATFORM) throw error
           throw new PlatformError('E_STORAGE', "Couldn't download this app. Check the connection and try again.")
         })
       const app = await launchAttempt(id, force)

@@ -6,7 +6,7 @@ import { startCatalog } from './catalog.ts'
 import { allInstalled, changes, getInstalled, getRelease, listenDatabase } from './database.ts'
 import { development, loadDevelopment } from './development.ts'
 import { reconcile, startLifecycle } from './lifecycle.ts'
-import { loadPreinstalled, preinstalledApps, seedPreinstalled } from './preinstalled.ts'
+import { bundledIndex, preinstalledApps, seedPreinstalled } from './preinstalled.ts'
 import { startWidgets } from './widgets.tsx'
 
 let revision = 0
@@ -38,7 +38,7 @@ export function refreshRegistry() {
       const current = new Set(installed.map((a) => a.id))
       // An unreachable bundled index says nothing about which tiles are bundled, and a pruned
       // tile has no way back, so nothing is pruned until the index loads.
-      const bundled = await loadPreinstalled().catch(() => undefined)
+      const bundled = await bundledIndex()
       if (bundled)
         for (const list of [APPS, LEFT, RIGHT])
           for (let i = list.length - 1; i >= 0; i--)

@@ -91,9 +91,7 @@ def sign(key: bytes, msg: str) -> bytes:
 
 class R2:
     def __init__(self):
-        data = json.loads(
-            self.api("GET", f"/accounts/{ACCOUNT}/tokens/verify").read().decode()
-        )
+        data = json.loads(self.api("GET", f"/accounts/{ACCOUNT}/tokens/verify").decode())
         self.access = data["result"]["id"]
         self.secret = hashlib.sha256(TOKEN.encode()).hexdigest()
         self.host = f"{ACCOUNT}.r2.cloudflarestorage.com"
@@ -104,14 +102,14 @@ class R2:
             method=method,
             headers={"Authorization": f"Bearer {TOKEN}"},
         )
-        return urllib.request.urlopen(req, timeout=60)
+        return retried(lambda: urllib.request.urlopen(req, timeout=60).read())
 
     def existing(self):
         objects = {}
         cursor = ""
         while True:
             query = "per_page=1000" + (f"&cursor={urllib.parse.quote(cursor)}" if cursor else "")
-            data = json.loads(self.api("GET", f"/accounts/{ACCOUNT}/r2/buckets/{BUCKET}/objects?{query}").read())
+            data = json.loads(self.api("GET", f"/accounts/{ACCOUNT}/r2/buckets/{BUCKET}/objects?{query}"))
             for obj in data.get("result") or []:
                 objects[obj["key"]] = obj
             info = data.get("result_info") or {}
@@ -163,6 +161,15 @@ def main():
         return 1
     r2 = R2()
     existing = r2.existing()
+    def stored_header(key):
+        # The listing can lag a delete; an object HEAD cannot find is simply uploaded again.
+        try:
+            return retried(lambda: r2.cache_header(key))
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                return None
+            raise
+
     uploads = []
     conflicts = []
     seen = set()
@@ -185,7 +192,7 @@ def main():
         if stored == etag:
             # Same bytes. Content-named keys are done; the few revalidated ones are re-sent only
             # when their stored header differs, so objects first uploaded as immutable get fixed once.
-            if cache_control(key) == IMMUTABLE or retried(lambda: r2.cache_header(key)) == REVALIDATED:
+            if cache_control(key) == IMMUTABLE or stored_header(key) == REVALIDATED:
                 continue
         content_type = TYPES.get(path.suffix) or mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         uploads.append((key, data, content_type, encoding))

@@ -18,6 +18,7 @@ export function compareReleases(a: Release, b: Release) {
     // Parsed, not compared as text: commit times can carry different UTC offsets. An untimed
     // build (NaN) is older than any timed one.
     (Date.parse(b.build.at) || 0) - (Date.parse(a.build.at) || 0) ||
-    b.build.hash.localeCompare(a.build.hash)
+    // Code-point order, as laterBuild compares, never locale order.
+    (a.build.hash === b.build.hash ? 0 : b.build.hash > a.build.hash ? 1 : -1)
   )
 }
