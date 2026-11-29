@@ -340,6 +340,7 @@ preview sequence while leaving the shell mounted; reload the workspace after edi
 cd packages/web
 bun run dev            # http://localhost:3001; the simulator embed expects the root dev server on 3000
 bun run build          # regenerates src/generated/api.ts, rebuilds the shell into public/device, prerenders dist/client
+                       # needs ImageMagick (magick or convert) on PATH for the Store's WebP thumbs
 bun run check          # headless Chrome over every route at three widths; screenshots in .cache/debug/web
 bun run api            # only the TSDoc reference
 ```

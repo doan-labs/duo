@@ -11,7 +11,12 @@ const hex = async (bytes: Uint8Array<ArrayBuffer>) =>
  * fill memory. `progress` runs on every chunk, so a stall timer can tell slow from stuck.
  */
 async function capped(response: Response, size: number, progress: () => void) {
-  if (Number(response.headers.get('content-length') ?? 0) > size || !response.body) return undefined
+  if (!response.body) return undefined
+  if (Number(response.headers.get('content-length') ?? 0) > size) {
+    // Cancelled, not left open: the origin fetch that follows should not share the connection with it.
+    void response.body.cancel().catch(() => {})
+    return undefined
+  }
   const bytes = new Uint8Array(size)
   let filled = 0
   const reader = response.body.getReader()
