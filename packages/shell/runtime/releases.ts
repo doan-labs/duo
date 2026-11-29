@@ -2,6 +2,7 @@ import { REQUIRES_PLATFORM, semver, supports } from '../../sdk/compat.ts'
 import { documentPolicy } from '../../sdk/document-policy.ts'
 import { PlatformError } from '../../sdk/guards.ts'
 import { type CatalogRelease, type Release, releaseId, releaseValid } from '../../sdk/manifest.ts'
+import { STALL_MS } from './cdn.ts'
 import type { StoredRelease } from './database.ts'
 
 // E0 measured Notes at 337,623 bytes. Leave room for the SDK and application growth.
@@ -18,26 +19,40 @@ export async function boundedFetch(
   bound: number,
   progress?: (bytes: number) => void
 ): Promise<Uint8Array<ArrayBuffer>> {
-  // Static hosts canonicalise paths (`+` → `%2B`, `app.html` → `app`) with redirects, so follow them
-  // but never off the origin we asked; every byte is hash-checked by the caller anyway.
-  const response = await fetch(url, { redirect: 'follow', credentials: 'omit', signal: AbortSignal.timeout(30000) })
-  if (new URL(response.url).origin !== new URL(url, location.href).origin) throw new Error('Download left its origin')
-  if (!response.ok || !response.body) throw new Error(`Download failed (${response.status})`)
-  const reader = response.body.getReader()
+  // A stall limit, not a total one: a hung mirror hands over to the origin quickly, while a slow
+  // but moving download of a large release still finishes.
+  const stop = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const alive = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => stop.abort(new Error('Download stalled')), STALL_MS)
+  }
+  alive()
   const chunks: Uint8Array[] = []
   let bytes = 0
   try {
-    while (true) {
-      const { value, done } = await reader.read()
-      if (done) break
-      bytes += value.length
-      if (bytes > bound) throw new Error('Download exceeds declared size')
-      chunks.push(value)
-      progress?.(bytes)
+    // Static hosts canonicalise paths (`+` → `%2B`, `app.html` → `app`) with redirects, so follow them
+    // but never off the origin we asked; every byte is hash-checked by the caller anyway.
+    const response = await fetch(url, { redirect: 'follow', credentials: 'omit', signal: stop.signal })
+    if (new URL(response.url).origin !== new URL(url, location.href).origin) throw new Error('Download left its origin')
+    if (!response.ok || !response.body) throw new Error(`Download failed (${response.status})`)
+    const reader = response.body.getReader()
+    try {
+      while (true) {
+        alive()
+        const { value, done } = await reader.read()
+        if (done) break
+        bytes += value.length
+        if (bytes > bound) throw new Error('Download exceeds declared size')
+        chunks.push(value)
+        progress?.(bytes)
+      }
+    } catch (error) {
+      await reader.cancel().catch(() => {})
+      throw error
     }
-  } catch (error) {
-    await reader.cancel().catch(() => {})
-    throw error
+  } finally {
+    clearTimeout(timer)
   }
   const data = new Uint8Array(bytes)
   let offset = 0

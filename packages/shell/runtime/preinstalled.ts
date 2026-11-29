@@ -7,6 +7,8 @@ import { install, markSeeded } from './lifecycle.ts'
 type Bundled = { base: string; fallbackBase?: string; release: CatalogRelease }
 
 let loading: Promise<Map<string, Bundled>> | undefined
+// When the last index fetch failed; bundledIndex answers "unreachable" for 30 s after it.
+let failedAt = 0
 // Bundled releases this tab already found older than the install. Without it a stale tab, or a
 // reader on a newer Store release, would refetch the bundled metadata on every open.
 const declined = new Set<string>()
@@ -15,7 +17,8 @@ const marked = new Set<string>()
 
 /** The catalog of sandbox apps bundled with the shell. Bytes download on first launch, not at boot. */
 export function loadPreinstalled() {
-  loading ??= (async () => {
+  if (loading) return loading
+  const load = (async () => {
     // Bounded: boot awaits this, and a stalled response must not hold the grid.
     const response = await fetch('/preinstalled/index.json', { signal: AbortSignal.timeout(10000) })
     if (!response.ok) throw new Error('Preinstalled catalog unavailable')
@@ -31,14 +34,14 @@ export function loadPreinstalled() {
     }
     return bundled
   })()
-  // A failed fetch must not stick for the life of the tab: the next caller tries again.
-  loading.catch(() => {
-    loading = undefined
+  loading = load
+  // A failed fetch must not stick for the life of the tab: a later caller tries again.
+  load.catch(() => {
     failedAt = Date.now()
+    if (loading === load) loading = undefined
   })
-  return loading
+  return load
 }
-let failedAt = 0
 
 /**
  * The bundled ids, or none while the index is unreachable: callers treat a miss as "not bundled".

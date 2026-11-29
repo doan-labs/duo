@@ -72,7 +72,10 @@ async function publishedIcon(id: string, version: string, pageSha256: string) {
       const icon = live.files.find((f) => f.path === 'icon-256.webp')
       if (live.files.find((f) => f.path === 'app.html')?.sha256 !== pageSha256 || !icon) continue
       const bytes = new Uint8Array(await (await get(`${base}/icon-256.webp`)).arrayBuffer())
-      if (hash(bytes) === icon.sha256) return bytes
+      // The published site is this deploy's own previous output, trusted as much as it is to
+      // serve readers; the digest and a WebP header still keep a stray body out of a release.
+      const webp = new TextDecoder().decode(bytes.subarray(0, 4)) + new TextDecoder().decode(bytes.subarray(8, 12))
+      if (hash(bytes) === icon.sha256 && webp === 'RIFFWEBP') return bytes
     }
   } catch {
     // Unreachable or unexpected: encode the icon here, as a first build would.

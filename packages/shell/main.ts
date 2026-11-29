@@ -15,7 +15,7 @@ import { mountHud } from './hud.tsx'
 import { isDesktop } from './native.ts'
 import { os } from './os.tsx'
 import { startBuilderPreview } from './runtime/builder-preview.ts'
-import { CDN_ORIGIN, cdnMirror, mirrorImageFallback } from './runtime/cdn.ts'
+import { CDN_ORIGIN, cdnMirror, mirrorImageFallback, STALL_MS } from './runtime/cdn.ts'
 import { updateDisplays } from './runtime/display.ts'
 import { subscribeWidgets, widgetSnapshot } from './runtime/widgets.tsx'
 import { screen } from './screen.ts'
@@ -141,11 +141,11 @@ const modelLoad = (async () => {
     try {
       // A stall, not a total, time limit: a slow but moving download is still the fastest copy.
       return await new Promise<Awaited<ReturnType<USDLoader['loadAsync']>>>((resolve, reject) => {
-        let timer = setTimeout(() => reject(new Error('Model mirror stalled')), 15000)
+        let timer = setTimeout(() => reject(new Error('Model mirror stalled')), STALL_MS)
         new USDLoader()
           .loadAsync(MODEL_MIRROR, () => {
             clearTimeout(timer)
-            timer = setTimeout(() => reject(new Error('Model mirror stalled')), 15000)
+            timer = setTimeout(() => reject(new Error('Model mirror stalled')), STALL_MS)
           })
           .then(resolve, reject)
           .finally(() => clearTimeout(timer))

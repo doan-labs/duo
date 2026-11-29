@@ -182,6 +182,8 @@ def main():
         if key == MODEL:
             data = gzip.compress(data, compresslevel=9, mtime=0)
             encoding = "gzip"
+        # Every object goes up in one PUT, so R2's entity tag is the body's MD5. A multipart
+        # upload would break that (its tag is not an MD5) and the object would re-upload each run.
         etag = hashlib.md5(data).hexdigest()
         stored = existing.get(key, {}).get("etag", "").strip('"')
         if stored and stored != etag and cache_control(key) == IMMUTABLE:

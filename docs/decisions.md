@@ -2103,7 +2103,9 @@ since keeping the published grants would silently drop a new one). The display i
 re-encoded each build and WebP bytes can change with the build machine's ImageMagick, so a
 release of the same version with the same `app.html` lends its published icon (checked
 against its digest): the identity follows the code, not the encoder, and a new icon needs a
-version bump like other metadata. Only a new version or new bytes publish new
+version bump like other metadata (the build warns when it keeps a published icon over a
+different local encode). Both reuses make the deploy read its own previous output, trusted
+as much as it is to serve readers; unreachable, the build encodes and stamps afresh. Only a new version or new bytes publish new
 metadata, as the catalog publisher already requires. Every `build.at` is written as UTC so
 text and parsed comparisons agree. The mirror upload never replaces the body of a
 content-named key; changed bodies are listed at the end of the upload and the shell's hash
@@ -2127,7 +2129,9 @@ staged. A failed first install shows a plain retry message, not the raw error, a
 Restore button, since there is nothing to restore. The fetch of `/preinstalled/index.json`
 gives up after 10 seconds so boot never waits on it; a failure is retried by the next
 caller after 30 seconds, and while the index is unreachable the grid keeps every tile
-rather than pruning bundled ones.
+rather than pruning bundled ones. Release downloads, from the mirror or the origin, give up
+after 10 seconds without a byte (`STALL_MS`) rather than after a fixed 30 seconds in
+total, so a hung mirror hands over quickly and a slow but moving download still finishes.
 
 System rows. Any same-origin install of a bundled id, by first open or Store GET, writes
 `marks[id].seeded`, so the App Store and Settings keep withholding Remove when the bundled
@@ -2137,10 +2141,10 @@ Caches. This refines decisions 116 and 117 and the cache rule of decision 115: o
 folders and builder files, whose keys name their content, are immutable on the mirror. Blog
 media, the model and display thumbnails revalidate daily. The builder verifies its compiler
 files against the sizes and digests recorded at build time, reading no more than that size,
-before using mirror bytes; it leaves the mirror only when it stops sending for 8 seconds,
+before using mirror bytes; it leaves the mirror only when it stops sending for 10 seconds,
 and the origin read keeps the whole compile budget. The model and the Store's icons are display data, not code: they
 load from the mirror without a digest, with the same trust as the origin copy. The model
-falls back to the origin when the mirror fails or stalls for 15 seconds (the loader cannot
+falls back to the origin when the mirror fails or stalls for 10 seconds (the loader cannot
 be cancelled, so a stalled mirror request is abandoned rather than aborted), and `index.html`
 preloads whichever of the two URLs `main.ts` loads first. A failed mirror image in the
 shell document falls back to the origin path. The upload sends the model after its

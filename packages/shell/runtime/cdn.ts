@@ -1,6 +1,9 @@
 // The public R2 hostname mirrors immutable first-party release bytes for production.
 // It is an optimization only: callers keep the same-origin URL as the authenticated fallback.
 export const CDN_ORIGIN = 'https://cdn.duo.doan-labs.com'
+// How long a download may go without a byte before it is given up (and a mirror read falls back).
+// The site's builder keeps the same number in packages/web/src/builder/cdn.ts.
+export const STALL_MS = 10_000
 
 export function cdnMirror(path: string) {
   return globalThis.location?.hostname === 'duo.doan-labs.com' && path.startsWith('/') ? `${CDN_ORIGIN}${path}` : path
