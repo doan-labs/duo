@@ -153,6 +153,8 @@ async function mirrorModel() {
   try {
     const response = await fetch(MODEL_MIRROR, { signal: stop.signal })
     if (!response.ok || !response.body) throw new Error(`Model mirror answered ${response.status}`)
+    // Never followed off the mirror: a redirect elsewhere falls back to the origin instead.
+    if (new URL(response.url).origin !== CDN_ORIGIN) throw new Error('Model mirror redirected away')
     const reader = response.body.getReader()
     const chunks: Uint8Array[] = []
     let size = 0
@@ -163,7 +165,10 @@ async function mirrorModel() {
       if (done) break
       chunks.push(value)
       size += value.length
-      if (size > MODEL_CAP) throw new Error('Model mirror sent more than the model')
+      if (size > MODEL_CAP) {
+        await reader.cancel().catch(() => {})
+        throw new Error('Model mirror sent more than the model')
+      }
     }
     const buffer = new Uint8Array(size)
     let offset = 0

@@ -57,8 +57,13 @@ function publishedShape<T>(
   } catch {
     value = undefined
   }
-  if (!value || typeof value !== 'object' || !ok(value as Record<string, unknown>))
-    throw new Error(`cannot check ${origin}/preinstalled/${path}: not the expected JSON`)
+  if (!value || typeof value !== 'object' || !ok(value as Record<string, unknown>)) {
+    // A host that answers a missing path with its HTML fallback page shows up here, not as a 404.
+    const html = /^\s*</.test(new TextDecoder().decode(bytes.subarray(0, 64)))
+    throw new Error(
+      `cannot check ${origin}/preinstalled/${path}: ${html ? 'got an HTML page' : 'not the expected JSON'}`
+    )
+  }
   return value as T
 }
 const releaseShape = (v: Record<string, unknown>) =>
@@ -102,7 +107,8 @@ async function publishedRelease(release: Release) {
     // build says, apart from a build time that is not in the future and a commit; otherwise this
     // build stamps afresh and the upload reports the conflicting key (readers fall back to the origin).
     const at = Date.parse(live.build?.at)
-    if (prose(live) !== prose(release) || !(at > 0 && at <= Date.now())) {
+    const commit = /^(?:[a-f\d]{40}|local)$/.test(String(live.build?.commit))
+    if (prose(live) !== prose(release) || !(at > 0 && at <= Date.now()) || !commit) {
       console.warn(`${name}: the mirror's release.json differs from this build; not reused`)
       return undefined
     }

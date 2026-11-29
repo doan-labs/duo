@@ -8,22 +8,30 @@ import { builderAsset } from './cdn'
 import { parseSource, type Runtime } from './types'
 
 const scope = self as unknown as { onmessage: ((e: MessageEvent) => void) | null; postMessage: (data: unknown) => void }
+let compiler: Promise<void> | undefined
 let boot: Promise<Runtime> | undefined
 function runtime() {
-  boot ??= (async () => {
-    // Fetched and verified here rather than by esbuild, so the mirror can fall back to the origin.
-    const [wasm, descriptor] = await Promise.all([
-      builderAsset(wasmURL, wasmSha256, wasmBytes),
-      builderAsset(runtimeURL, runtimeSha256, runtimeBytes)
-    ])
+  // esbuild accepts one successful initialize per worker, so the compiler and the descriptor are
+  // retried separately: a failed descriptor never re-runs an initialize that already succeeded.
+  // Both are fetched and verified here rather than by esbuild, so the mirror can fall back to the origin.
+  compiler ??= (async () => {
+    const wasm = await builderAsset(wasmURL, wasmSha256, wasmBytes)
     await esbuild.initialize({ wasmModule: await WebAssembly.compile(wasm), worker: false })
+  })()
+  const ready = compiler
+  ready.catch(() => {
+    if (compiler === ready) compiler = undefined
+  })
+  boot ??= (async () => {
+    const [descriptor] = await Promise.all([builderAsset(runtimeURL, runtimeSha256, runtimeBytes), ready])
     return JSON.parse(new TextDecoder().decode(descriptor)) as Runtime
   })()
+  const loading = boot
   // A failed boot is retried by the next compile instead of sticking for the life of the worker.
-  boot.catch(() => {
-    boot = undefined
+  loading.catch(() => {
+    if (boot === loading) boot = undefined
   })
-  return boot
+  return loading
 }
 // Token values are produced by the same build as the kit, so browser and build-time hashes agree.
 function inlineTokens(tokens: Runtime['tokens']) {

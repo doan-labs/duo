@@ -40,8 +40,9 @@ export function loadPreinstalled() {
       }
     }
     settled = bundled
-    void markBundledInstalls(bundled).catch(() => {})
+    // Listeners relabel first; a mark the healing pass writes broadcasts its own change.
     indexLoaded.dispatchEvent(new Event('load'))
+    void markBundledInstalls(bundled).catch(() => {})
     return bundled
   })()
   loading = load

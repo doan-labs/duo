@@ -280,12 +280,14 @@ export const store: Store = {
     action(id, async () => {
       if (development.has(id)) return removeDevelopment(id)
       // The row a stale view offered Remove on may be a system row after all: decide on fresh data.
-      const index = settledIndex() ?? (await bundledIndex())
-      if (!index) throw new Error("Couldn't check this app. Try again in a moment.")
+      // Only a same-origin install can be bundled; an external catalog's app never needs the index.
       const installed = await getInstalled(id)
-      const sameOrigin = (installed?.source ?? location.origin) === location.origin
-      if (sameOrigin && (index.has(id) || (await seededApps()).has(id)))
-        throw new Error('Preinstalled apps stay on iPhone Duo')
+      if (!installed) return
+      if ((installed.source ?? location.origin) === location.origin) {
+        const index = settledIndex() ?? (await bundledIndex())
+        if (!index) throw new Error("Couldn't check this app. Try again in a moment.")
+        if (index.has(id) || (await seededApps()).has(id)) throw new Error('Preinstalled apps stay on iPhone Duo')
+      }
       await uninstall(id)
     }),
   retry: (id) =>

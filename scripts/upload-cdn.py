@@ -200,7 +200,8 @@ def main():
         (unchanged if stored == etag else uploads).append(item)
 
     def normal(value):
-        return " ".join((value or "").lower().replace(" ", "").split(","))
+        # Directive order and spacing carry no meaning, so neither forces a re-upload.
+        return ",".join(sorted((value or "").lower().replace(" ", "").split(",")))
 
     def current(item):
         key, _, content_type, encoding = item
@@ -210,7 +211,8 @@ def main():
     # Every unchanged object's stored Cache-Control, Content-Type and Content-Encoding are checked
     # (a HEAD each), so headers set by an earlier upload are corrected once and then left alone.
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-        uploads += [item for item, ok in zip(unchanged, pool.map(current, unchanged)) if not ok]
+        stale = [item for item, ok in zip(unchanged, pool.map(current, unchanged)) if not ok]
+    uploads += stale
 
     def put(item):
         key, data, content_type, encoding = item
@@ -225,7 +227,10 @@ def main():
             bytes_sent += size
             if done % 50 == 0:
                 print(f"cdn: {done}/{len(uploads)} objects")
-    print(f"cdn: uploaded {done} changed objects ({bytes_sent} bytes); {len(seen) - done - len(conflicts)} unchanged")
+    print(
+        f"cdn: uploaded {done - len(stale)} changed objects and re-sent {len(stale)} for their headers "
+        f"({bytes_sent} bytes); {len(unchanged) - len(stale)} unchanged"
+    )
     if conflicts:
         # Readers still get these from the origin after a failed hash check, one wasted request each.
         print(f"cdn: {len(conflicts)} immutable keys changed bytes and kept the published object:", file=sys.stderr)
