@@ -1,18 +1,27 @@
 """Download Apple's iPhone Duo USDZ and flatten its open pose into public/model.
 
 Apple's model is not ours to redistribute, so public/model is gitignored and each
-clone runs this once:  pip install usd-core && python3 scripts/prepare-model.py."""
+clone runs this once:  pip install usd-core pillow && python3 scripts/prepare-model.py."""
 
+from io import BytesIO
 from pathlib import Path
 from urllib.request import urlretrieve
 from zipfile import ZipFile
 
 from pxr import Sdf, Usd
 
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
+
 
 assets = Path(__file__).resolve().parents[1] / "public" / "model"
 textures = assets / "textures"
 textures.mkdir(parents=True, exist_ok=True)
+for stale in textures.iterdir():
+    if stale.is_file():
+        stale.unlink()
 
 model = assets / "iPhone_Duo_Star_White.usdz"
 model_url = "https://www.apple.com/105/media/us/iphone-duo/2026/9305e4b9-72d9-4c05-9381-b572adadd5e5/ar/iPhone_Duo_e-sim_Star-White_Variant.usdz"
@@ -22,8 +31,16 @@ if not model.exists():
 
 with ZipFile(model) as archive:
     for name in archive.namelist():
-        if Path(name).suffix.lower() in {".png", ".jpg", ".jpeg", ".avif"}:
-            (textures / Path(name).name).write_bytes(archive.read(name))
+        suffix = Path(name).suffix.lower()
+        if suffix not in {".png", ".jpg", ".jpeg", ".avif"}:
+            continue
+        data = archive.read(name)
+        if suffix == ".png" and Image is not None:
+            target = textures / f"{Path(name).stem}.webp"
+            with Image.open(BytesIO(data)) as image:
+                image.save(target, "WEBP", quality=90, method=6)
+        else:
+            (textures / Path(name).name).write_bytes(data)
 
 print("Preparing the unfolded pose...", flush=True)
 stage = Usd.Stage.Open(str(model))
@@ -35,7 +52,11 @@ for prim in flattened.Traverse():
         if isinstance(value, Sdf.AssetPath) and value.path:
             # Flattening resolves USDZ references to package paths; use local texture paths for the browser.
             filename = Path(value.path.split("[")[-1].rstrip("]")).name
+            webp = f"{Path(filename).stem}.webp"
+            if filename.lower().endswith(".png") and (textures / webp).exists():
+                filename = webp
             attribute.Set(Sdf.AssetPath(f"textures/{filename}"))
 flattened.GetRootLayer().Export(str(assets / "iPhone_Duo_Render.usdc"))
+model.unlink()
 
 print("Model ready in public/model.")

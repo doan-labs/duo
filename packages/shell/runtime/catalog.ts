@@ -54,7 +54,8 @@ function valid(value: unknown): value is Catalog {
             typeof r.sha256 === 'string' &&
             /^[a-f\d]{64}$/.test(r.sha256) &&
             typeof r.bytes === 'number' &&
-            r.bytes > 0
+            r.bytes > 0 &&
+            (r.icon === undefined || (typeof r.icon === 'string' && /^icon-[a-z0-9-]+\.(?:png|webp)$/.test(r.icon)))
         )
     )
   )
@@ -125,7 +126,7 @@ async function sync() {
           preinstalled: seeded.has(id),
           progress: progress.get(id),
           error: errors.get(id),
-          icon: release ? `${source}/apps/${id}/${release.release}/icon-1024.png` : undefined,
+          icon: release ? `${source}/apps/${id}/${release.release}/${release.icon ?? 'icon-1024.png'}` : undefined,
           repo: app.repo,
           bytes: release?.bytes,
           note: release?.note

@@ -124,12 +124,20 @@ const announce = (m: { live?: true; ready?: true }) => {
 }
 announce({ live: true })
 
-// The 3.6 MB body is the long pole, so it is asked for before anything else on
-// this page runs: the icons, the baked screens and the environment map all
-// happen while it is in flight, and the await for it is at the model section
-// below. index.html preloads the same URL, so the request is already open by
-// the time this module is evaluated.
-const modelLoad = new USDLoader().loadAsync('/model/iPhone_Duo_Render.usdc')
+// The 3.6 MB body is the long pole. It starts when the shell itself is mounted;
+// embedding pages mount that shell only once the device enters the viewport. Production
+// reads it from R2 first so a cache fill does not have to cross the static origin again.
+const cdn = !isDesktop && location.hostname === 'duo.doan-labs.com' ? 'https://cdn.duo.doan-labs.com' : ''
+const modelLoad = (async () => {
+  if (cdn) {
+    try {
+      return await new USDLoader().loadAsync(`${cdn}/model/iPhone_Duo_Render.usdc`)
+    } catch {
+      // The origin copy remains the deployment fallback while the CDN custom hostname provisions.
+    }
+  }
+  return new USDLoader().loadAsync('/model/iPhone_Duo_Render.usdc')
+})()
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2))

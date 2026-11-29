@@ -14,6 +14,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
  */
 export function Film({ src, poster, chapters = [] }: { src: string; poster: string; chapters?: readonly Chapter[] }) {
   const video = useRef<HTMLVideoElement>(null)
+  const film = src.startsWith('/blog/') ? `https://cdn.duo.doan-labs.com${src}` : src
   const [started, setStarted] = useState(false)
   const [t, setT] = useState(0)
   const [length, setLength] = useState(0)
@@ -46,7 +47,7 @@ export function Film({ src, poster, chapters = [] }: { src: string; poster: stri
       <div {...stylex.props(styles.frame)}>
         <video
           ref={video}
-          src={src}
+          src={film}
           poster={poster}
           preload="metadata"
           playsInline

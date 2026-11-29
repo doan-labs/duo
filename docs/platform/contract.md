@@ -974,12 +974,13 @@ an existing id and inherit its data; catalog signing remains future work.
 Settled: one install path, two sources. The store installs from the CDN
 (`apps/<id>/<ReleaseId>/`). The desktop bundle ships preinstalled releases
 under its own assets and installs them on first boot, offline. The web
-deployment serves the same files under `/preinstalled/`, which is a network
-source like any other: offline reinstall on the web is not promised.
+deployment serves the same files under `/preinstalled/` but does not download
+them at boot: opening a bundled app's scene installs or updates it through the
+same verified path. `/preinstalled/` is a network source like any other:
+offline reinstall on the web is not promised.
 
-Accepted with change (R4): first-boot seeding writes `marks[id].seeded`. A
-seeded app the user removed is not seeded again; the store lists it for
-reinstall.
+Accepted with change (R4): seeding writes `marks[id].seeded`. A seeded app the
+user removed is not seeded again; the store lists it for reinstall.
 
 ### 4.4 Install
 

@@ -23,7 +23,14 @@ export type Release = {
   build: { sdk: string; kit?: string; at: string; commit: string; hash: string }
   files: { path: string; bytes: number; sha256: string }[]
 }
-export type CatalogRelease = { release: ReleaseId; sdk: string; bytes: number; sha256: string; note?: string }
+export type CatalogRelease = {
+  release: ReleaseId
+  sdk: string
+  bytes: number
+  sha256: string
+  icon?: string
+  note?: string
+}
 /** A developer profile as the catalog publishes it; `imageUrl` is an absolute https URL.
  *  `description` is optional only because snapshots published before it carry none. */
 export type Developer = { name: string; description?: string; imageUrl: string; website?: string; github?: string }
@@ -114,7 +121,7 @@ export function releaseValid(v: unknown, dev = false): v is Release {
       (f) =>
         record(f) &&
         typeof f.path === 'string' &&
-        /^(app\.html|icon-[a-z0-9-]+\.png)$/.test(f.path) &&
+        /^(app\.html|icon-[a-z0-9-]+\.(?:png|webp))$/.test(f.path) &&
         typeof f.bytes === 'number' &&
         Number.isSafeInteger(f.bytes) &&
         f.bytes > 0 &&

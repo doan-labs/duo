@@ -349,11 +349,11 @@ crawler followed the "Open full size" link into the copied shell, which has no
 
 False alarm: the embedded Store on a black screen reading "Preinstalled
 catalog unavailable. Reload to retry." is not a runtime fault. The shell fetches
-`/cdn/index.json` and `/preinstalled/index.json` from the origin root, so the
-site build must copy both directories out of `dist/` beside `/model` and
-`/icons` (`packages/web/scripts/simulator.ts` does). "Loading apps…" for a few
-seconds after that is the registry seeding Notes and Weather; a screenshot
-taken before it ends shows the same black screen.
+`/preinstalled/index.json` from the origin root, so the site build must copy
+that directory out of `dist/` beside `/model` and `/icons`
+(`packages/web/scripts/simulator.ts` does). The hosted Store reads `/catalog`
+before `/cdn`. On the web, a bundled app's larger payload downloads when its
+scene first opens, not during boot; a short connecting state there is expected.
 
 False alarm: a `/apps` community link (`?app=App%20Store&arg=<id>`) that lands
 on Discover with **Community 0** under `bun run dev` is not a broken deep link.

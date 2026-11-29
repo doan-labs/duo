@@ -40,7 +40,7 @@ dist/
   index.json
   apps/<id>/<version>+<hash>/release.json
   apps/<id>/<version>+<hash>/app.html
-  apps/<id>/<version>+<hash>/icon-1024.png
+  apps/<id>/<version>+<hash>/icon-256.webp
 ```
 
 `build` refuses to write into a release folder that already exists. Bump the version, or change the bytes and get a new hash.

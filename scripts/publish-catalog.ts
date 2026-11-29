@@ -232,6 +232,9 @@ export function assembleCatalog(entries: Entry[], delisted: Set<string> = new Se
         release: releaseId(release),
         sdk: release.build.sdk,
         bytes: release.files.find((f) => f.path === 'app.html')!.bytes,
+        icon:
+          release.files.find((f) => f.path === 'icon-256.webp')?.path ??
+          release.files.find((f) => f.path.startsWith('icon-'))?.path,
         sha256
       }))
     }

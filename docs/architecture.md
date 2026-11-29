@@ -54,10 +54,11 @@ The CLI supports external create/check/build/serve/dev/preview; `packages/web` i
 launch site, with its own Vite build that copies the shell's `dist/` under `/device/`. See [development](platform/dev.md) for package consumption.
 
 `scripts/build-app.ts` emits immutable releases: one policy-bearing HTML document with
-embedded script/styles/icons/fonts plus release metadata and icon. The builder-only
+embedded script/styles/fonts plus release metadata and a 256 px WebP display icon. The builder-only
 `uikit/sandbox-stylex.ts` converts dynamic values into CSSOM classes in a hash-authorized
-stylesheet; baked apps use ordinary StyleX. `scripts/build-preinstalled.ts` packages Notes
-and Weather separately; the shell imports neither app module.
+stylesheet; baked apps use ordinary StyleX. `scripts/build-preinstalled.ts` packages every manifested
+`packages/apps/` release into `dist/preinstalled`; the desktop seeds them offline at boot, while the
+web downloads each verified release when its scene first opens.
 
 ## Geometry and framing
 

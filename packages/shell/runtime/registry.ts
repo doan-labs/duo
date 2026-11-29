@@ -1,12 +1,12 @@
-import { supports } from '../../sdk/compat.ts'
-import type { Catalog } from '../../sdk/manifest.ts'
 import { PREVIEW_FEATURES } from '../../sdk/preview-features.ts'
 import type { App } from '../../uikit/app.ts'
 import { APPS, LEFT, RIGHT } from '../apps.ts'
+import { isDesktop } from '../native.ts'
 import { startCatalog } from './catalog.ts'
 import { allInstalled, changes, getInstalled, getRelease, listenDatabase } from './database.ts'
 import { development, loadDevelopment } from './development.ts'
-import { install, reconcile, startLifecycle } from './lifecycle.ts'
+import { reconcile, startLifecycle } from './lifecycle.ts'
+import { loadPreinstalled, preinstalledApps, seedPreinstalled } from './preinstalled.ts'
 import { startWidgets } from './widgets.tsx'
 
 let revision = 0
@@ -36,8 +36,10 @@ export function refreshRegistry() {
         if (app && app.state !== 'removing') installed.push(app)
       }
       const current = new Set(installed.map((a) => a.id))
+      const bundled = await preinstalledApps()
       for (const list of [APPS, LEFT, RIGHT])
-        for (let i = list.length - 1; i >= 0; i--) if (list[i]!.id && !current.has(list[i]!.id!)) list.splice(i, 1)
+        for (let i = list.length - 1; i >= 0; i--)
+          if (list[i]!.id && !current.has(list[i]!.id!) && !bundled.has(list[i]!.id!)) list.splice(i, 1)
       for (const [id, icon] of icons)
         if (!current.has(id)) {
           URL.revokeObjectURL(icon.url)
@@ -82,14 +84,8 @@ export function bootRegistry() {
       void refreshRegistry().catch(() => {})
     })
     await reconcile()
-    // The bundled source is also the desktop's offline reinstall source.
-    const response = await fetch('/preinstalled/index.json')
-    if (!response.ok) throw new Error('Preinstalled catalog unavailable')
-    const catalog: Catalog = await response.json()
-    for (const [id, app] of Object.entries(catalog.apps)) {
-      const release = app.releases.find((r) => supports(r.sdk))
-      if (release) await install(id, `/preinstalled/apps/${id}/${release.release}/`, release, { seeded: true })
-    }
+    await loadPreinstalled()
+    if (isDesktop) await seedPreinstalled()
     const dev = new URLSearchParams(location.search).get('dev')
     if (dev) {
       if (!PREVIEW_FEATURES.developmentLoader)

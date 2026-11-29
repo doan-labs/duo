@@ -260,11 +260,11 @@ the site invents a command: every one quoted is in `packages/cli/README.md` or
 `useNav` no longer appears twice) and a value declared in the index itself
 (`os`). 58 exports generate, up from 54.
 
-The embed needed one more copy: the runtime seeds the preinstalled apps from
-`/preinstalled/index.json` and reads `/cdn/index.json` first, both absolute,
-so `scripts/simulator.ts` now copies `dist/cdn` and `dist/preinstalled` to the
-site root beside `/model` and `/icons`. Without them the Store frame showed
-"Preinstalled catalog unavailable. Reload to retry." on a black screen.
+The embed needs the shell's rooted assets beside its `/device` copy:
+`scripts/simulator.ts` copies `/model`, `/icons` and `/preinstalled` once to
+the site root. `/preinstalled/index.json` remains absolute and small; its app
+payloads download only when a bundled scene opens. The hosted Store reads
+`/catalog/index.json` first, so the deployed site does not duplicate `/cdn`.
 
 Verification, headless Chromium against `dist/client` on port 3011:
 

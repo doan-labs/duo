@@ -1,9 +1,12 @@
 // Production build. The CLI has no plugin flag, so this is `bun build ./packages/shell/index.html
 // --production` in code, plus the StyleX stylesheet the plugin collected.
 
+import { rm } from 'node:fs/promises'
 import { buildPreinstalled } from './scripts/build-preinstalled.ts'
 import { stylexPlugin } from './stylex-plugin.ts'
 
+// dist/ is disposable output; stale copied model or release bytes must not survive a rebuild.
+await rm('dist', { recursive: true, force: true })
 await buildPreinstalled()
 
 const { plugin, css } = stylexPlugin(false)
@@ -11,7 +14,6 @@ const result = await Bun.build({
   entrypoints: ['./packages/shell/index.html'],
   outdir: 'dist',
   minify: true,
-  sourcemap: 'linked',
   define: { 'process.env.NODE_ENV': '"production"' },
   plugins: [plugin]
 })

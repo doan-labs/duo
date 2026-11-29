@@ -1,7 +1,7 @@
 // Erase All Content and Settings. Clears everything the device persists and
-// reloads, so the next boot reseeds the preinstalled catalog exactly as a first
-// visit does: bootRegistry() installs each bundled release whose `seeded` mark
-// is gone, and grid.ts and wallpaper.ts fall back to what apps.ts ships.
+// reloads. On desktop the next boot reseeds the bundled catalog; on the web each
+// bundled release downloads again when its scene opens. Grid.ts and wallpaper.ts
+// fall back to what apps.ts ships.
 //
 // Not `localStorage.clear()`. The shell shares an origin with the website, whose
 // own keys are hyphenated (`ipduo-theme`, `duo-builder-*`); the device's all

@@ -41,8 +41,9 @@ owns the in-memory notice store `notify.post`/`notify.clear` dispatch into; ever
 display's SpringBoard renders it as a banner and as the lock screen's Notification
 Center. `display.ts` derives view information;
 `sandbox.tsx` renders loading/failure states. `registry.ts` combines installed apps with
-the shell registry and seeds bundled releases once. `development.ts` owns preview bytes
-and namespaces; `catalog.ts` owns explicit catalog operations.
+the shell registry; `preinstalled.ts` owns bundled release lookup, desktop first-boot
+seeding, and the web's install-or-update download when a bundled app's scene first opens.
+`development.ts` owns preview bytes and namespaces; `catalog.ts` owns explicit catalog operations.
 
 ## Documents and bridge
 
@@ -96,7 +97,7 @@ button and the side+volume chord never are. See contract §3.8.
 IndexedDB is launch/data authority. Per-app locks and cross-tab leases coordinate durable
 transitions; BroadcastChannel only invalidates cached observations. Staging preserves
 running generations. Activation, restoration and removal retire launch authority;
-reinstall cannot revive old writers. First-boot seed/migration markers survive removal.
+reinstall cannot revive old writers. Seed/migration markers survive removal.
 See [updates](updates.md) and contract §4 for checkpoint, rollback and cleanup rules.
 
 The SDK exposes app-id `open` and session `home`; Escape is forwarded explicitly because

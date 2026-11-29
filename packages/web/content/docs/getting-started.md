@@ -56,7 +56,7 @@ In the simulator, open App Store, paste `http://localhost:5173/index.json` into 
 | | |
 | --- | --- |
 | Your app's data | The shell's IndexedDB, under the app id. A `?dev=` app uses a separate `dev:` namespace; the DEV row in App Store removes it. |
-| The release | `dist/apps/<id>/<version>+<hash>/`: `release.json`, `app.html`, `icon-1024.png`. Immutable; a rebuild that changes bytes is a new identity. |
+| The release | `dist/apps/<id>/<version>+<hash>/`: `release.json`, `app.html`, `icon-256.webp`. Immutable; a rebuild that changes bytes is a new identity. |
 | The catalog | `dist/index.json`. What App Store reads. |
 
 Next: [Your first app](your-first-app.md).

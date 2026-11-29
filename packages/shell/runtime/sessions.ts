@@ -4,6 +4,7 @@ import { changes, getInstalled, getRelease, type Installed, type StoredRelease }
 import { development } from './development.ts'
 import { launchAttempt, lease, ready } from './lifecycle.ts'
 import { micRelease } from './mic.ts'
+import { ensurePreinstalled } from './preinstalled.ts'
 import { MemoryKV, snapshot } from './storage.ts'
 
 export type SessionView = {
@@ -192,6 +193,7 @@ export async function session(id: string, arg?: string, force = false) {
   let opening = sessions.get(id)
   if (!opening) {
     opening = (async () => {
+      if (!id.startsWith('dev:')) await ensurePreinstalled(id)
       const app = await launchAttempt(id, force)
       const bundle = development.get(id)?.bundle ?? (await getRelease(app.current))
       if (!bundle || (!development.has(id) && bundle.release.manifest.id !== id)) {

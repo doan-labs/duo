@@ -95,7 +95,7 @@ export async function download(
     html,
     icons: [...files]
       .filter(([path]) => path !== 'app.html')
-      .map(([, data]) => new Blob([data], { type: 'image/png' })),
+      .map(([path, data]) => new Blob([data], { type: path.endsWith('.webp') ? 'image/webp' : 'image/png' })),
     committedAt: Date.now()
   }
 }

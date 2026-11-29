@@ -4,14 +4,15 @@ import stylex from '@stylexjs/babel-plugin/lib/index.browser.js'
 import * as esbuild from 'esbuild-wasm'
 import { previewBundle } from '../../../sdk/builder-preview'
 import { runtimeURL, wasmURL } from '../generated/builder-assets'
+import { builderAsset } from './cdn'
 import { parseSource, type Runtime } from './types'
 
 const scope = self as unknown as { onmessage: ((e: MessageEvent) => void) | null; postMessage: (data: unknown) => void }
 let boot: Promise<Runtime> | undefined
 function runtime() {
   boot ??= (async () => {
-    await esbuild.initialize({ wasmURL, worker: false })
-    const response = await fetch(runtimeURL, { credentials: 'omit' })
+    await esbuild.initialize({ wasmURL: builderAsset(wasmURL), worker: false })
+    const response = await fetch(builderAsset(runtimeURL), { credentials: 'omit' })
     if (!response.ok) throw new Error('Compiler assets unavailable. Reload the page.')
     return (await response.json()) as Runtime
   })()

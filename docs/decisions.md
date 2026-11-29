@@ -2022,3 +2022,26 @@ that window while a volume key is held starts the chord the same way, dropping
 the pending click; a second volume key joining a chord that is already spent is
 ignored, so it cannot fire a stray screenshot. Leaving the awake
 phase also ends a volume-key burst or QuickTake the hold started.
+
+## 115. Web boot downloads only the preinstalled index; immutable bytes are cacheable
+
+2026-11-29, accepted. Production egress showed every fresh web boot downloading every bundled
+app document and icon before the reader opened one. The desktop bundle still seeds its releases
+offline at first boot because they are already inside the application. The web instead treats
+`/preinstalled/index.json` as a small catalog and runs the normal verified install/update path
+when a bundled app's scene first opens. Removal still writes the `seeded` marker, so a removed
+preinstalled app is not silently restored; Erase clears that marker exactly as before.
+
+Release display icons are generated as one 256 px WebP file. The authored 1024 px PNG remains
+the input because it is the public manifest contract, but it is not copied into new immutable
+releases; older catalog releases may still carry `icon-1024.png`. The model preparation script
+converts PNG textures to WebP and removes the source USDZ after flattening. Shell production
+builds emit no JavaScript source map, and the website copies rooted assets once instead of
+duplicating them under `/device`.
+
+This supersedes the cache-header part of decision 113. `no-cache, no-transform` was a static-host
+compromise, but release URLs already contain `version+hash` and their bytes can never be replaced,
+so `/catalog/apps/`, `/cdn/apps/` and `/preinstalled/apps/` are served as
+`public, max-age=31536000, immutable`. Mutable HTML entrypoints use a short cache. The remaining
+operational caveat is the same one as before: publication must copy a complete release before an
+index references it; the cache header does not create that ordering requirement.

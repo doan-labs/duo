@@ -427,9 +427,9 @@ bun run api            # only the TSDoc reference
   message lost to the frame's blank first document is not lost for good), and never puts a live pose in the
   frame URL: a `src` change reloads the whole scene. After changing
   the bridge, rebuild the copy with `bun scripts/simulator.ts`. That script also
-  copies `/model`, `/icons`, `/cdn` and `/preinstalled` to the site root: the
-  shell loads all four by absolute path, and the runtime seeds Notes and
-  Weather from the last one.
+  copies `/model`, `/icons` and `/preinstalled` once to the site root: the
+  shell loads them by absolute path. The hosted Store reads `/catalog` first,
+  and the web downloads a preinstalled release only when its scene first opens.
 - Under 734 px the hero swaps the WebGL shell for the pre-rendered loop
   `public/hero.{webm,mp4}`.
 - The page scrolls through Lenis (`src/smooth-scroll.tsx`, `ReactLenis root`

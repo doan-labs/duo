@@ -1,5 +1,7 @@
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdir, readdir, rename, rm } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { documentPolicy } from '../packages/sdk/document-policy.ts'
 import { type Catalog, manifestValid, type Release, releaseId } from '../packages/sdk/manifest.ts'
@@ -8,6 +10,16 @@ import { stylexPlugin } from '../stylex-plugin.ts'
 const root = resolve(import.meta.dir, '..')
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex')
 const base64Hash = (data: string) => createHash('sha256').update(data).digest('base64')
+
+async function displayIcon(source: string) {
+  const target = join(tmpdir(), `duo-icon-${crypto.randomUUID()}.webp`)
+  const args = [source, '-resize', '256x256', '-quality', '90', `webp:${target}`]
+  const converted = ['magick', 'convert'].some((command) => spawnSync(command, args, { stdio: 'ignore' }).status === 0)
+  if (!converted) throw new Error('Icon resize requires ImageMagick (magick or convert)')
+  const data = new Uint8Array(await readFile(target))
+  await rm(target, { force: true })
+  return data
+}
 const htmlAttribute = (value: string) =>
   value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')
 
@@ -114,7 +126,7 @@ export async function buildApp(
     throw new Error('Icon must be a 1024px square PNG')
   const files = new Map<string, Uint8Array>([
     ['app.html', new TextEncoder().encode(html)],
-    ['icon-1024.png', icon]
+    ['icon-256.webp', await displayIcon(join(folder, manifest.icon))]
   ])
   const sdk = await Bun.file(join(sdkRoot, 'package.json')).json()
   const kit = await Bun.file(join(kitRoot, 'package.json')).json()

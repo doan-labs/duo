@@ -492,9 +492,9 @@ export const CATALOG: CatalogApp[] = [
     "version": "1.0.0",
     "releases": 1,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-09-29T23:12:37+07:00",
+    "updated": "2026-11-23T12:46:25+07:00",
     "permissions": [],
-    "icon": "/catalog/apps/labs.doan.ipduo.books/1.0.0+599b3878/icon-1024.png",
+    "icon": "/catalog/apps/labs.doan.ipduo.books/1.0.0+968a68be/icon-256.webp",
     "changelog": "# 1.0.0\n\nThe library, store, reader and audiobook preview, kept in the app storage\nand shared by both displays.\n"
   },
   {
@@ -507,9 +507,9 @@ export const CATALOG: CatalogApp[] = [
     "version": "1.1.0",
     "releases": 1,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-09-27T09:47:04+07:00",
+    "updated": "2026-11-23T12:46:25+07:00",
     "permissions": [],
-    "icon": "/catalog/apps/labs.doan.ipduo.calculator/1.1.0+09171861/icon-1024.png",
+    "icon": "/catalog/apps/labs.doan.ipduo.calculator/1.1.0+e0c4d844/icon-256.webp",
     "changelog": "# 1.1.0\n\nScientific keys, history, unit and currency conversion, Math Notes with variables, handwriting and graphs.\n\n# 1.0.1\n\nThe keypad shrinks to the display height, so the readout is no longer clipped at the top.\n\n# 1.0.0\n\nThe iOS calculator: one pending operator, immediate evaluation on the next.\n"
   },
   {
@@ -522,9 +522,9 @@ export const CATALOG: CatalogApp[] = [
     "version": "1.1.0",
     "releases": 1,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-09-21T21:34:57+07:00",
+    "updated": "2026-11-23T12:46:25+07:00",
     "permissions": [],
-    "icon": "/catalog/apps/labs.doan.ipduo.calendar/1.1.0+751a25e7/icon-1024.png",
+    "icon": "/catalog/apps/labs.doan.ipduo.calendar/1.1.0+3ea83a39/icon-256.webp",
     "changelog": "# 1.1.0\n\nThe tablet layout: sidebar with calendars and a mini month, Day, Week, Month and\nYear views, events that are created, edited, deleted and searched, and stored in\napp storage.\n\nMonth draws the sheet each display asks for. Inside, it is the Mac's: ruled both\nways in a hairline well under the UIKit separator, the weekend shaded, numbers\nhung on the right of their day, the picked day lifted whole. On the cover it is\nthe phone's: no rules, no shading, the number centred over its dots. Events pack\ninto lanes either way, so a multi-day event is a single bar across the days it\ncovers, and a week only draws the rows the month has instead of ruling an empty\nsixth. A day that runs out of lanes counts the rest and opens on Day.\n\nDay and Week are ruled to match, with the weekend shaded, the hours hung on\ntheir own lines, and now drawn the way Calendar draws it: pale across the week,\nsolid with a dot on today, and the time itself in the gutter. The sidebar lists\ncalendars as tinted checkboxes and its mini month follows the pane instead of\nstranding September under a February sheet. Paging slides the sheet the way the\narrow points; arriving at a view raises it.\n\nA fresh install opens on a working month around today, the keynote the\nhome-screen widget shows included.\n\n# 1.0.0\n\nMonth view with today marked, as an isolated release.\n"
   },
   {
@@ -537,9 +537,9 @@ export const CATALOG: CatalogApp[] = [
     "version": "1.1.0",
     "releases": 1,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-11-22T00:18:07+07:00",
+    "updated": "2026-11-23T12:46:25+07:00",
     "permissions": [],
-    "icon": "/catalog/apps/labs.doan.ipduo.clock/1.1.0+849dad86/icon-1024.png",
+    "icon": "/catalog/apps/labs.doan.ipduo.clock/1.1.0+895ca6aa/icon-256.webp",
     "changelog": "# 1.1.0\n\nThe Clock app rebuilt end to end as the iPadOS Clock: a sidebar on the wide\ndisplay, a floating tab bar on the cover, and four working tabs. World Clock\nlists cities with relative-day offsets and an add-city sheet with search.\nAlarms add, edit, toggle and delete, with an iOS wheel picker for the time,\nrepeat days, sounds, snooze, and a full-screen snooze/stop alert that only the\nowning display sounds. Stopwatch runs a digital and an analog face off one\nshared timer with laps, best and worst highlights. Timers pick hours, minutes\nand seconds on wheels, run as orange-ring cards that pause, resume and cancel,\nand remember recents. All state lives in app storage, so the two display\ncopies agree while only the owner fires sounds.\n\n# 1.0.0\n\nWorld clock: local time large, six cities below, ticking once a second.\n"
   },
   {
@@ -552,9 +552,9 @@ export const CATALOG: CatalogApp[] = [
     "version": "1.0.0",
     "releases": 1,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-09-29T23:12:37+07:00",
+    "updated": "2026-11-23T12:46:25+07:00",
     "permissions": [],
-    "icon": "/catalog/apps/labs.doan.ipduo.contacts/1.0.0+58dfa31f/icon-1024.png",
+    "icon": "/catalog/apps/labs.doan.ipduo.contacts/1.0.0+c646be90/icon-256.webp",
     "changelog": "# 1.0.0\n\nThe address book with favorites, blocked contacts and lists, kept in the app\nstorage and shared by both displays.\n"
   },
   {
@@ -567,9 +567,9 @@ export const CATALOG: CatalogApp[] = [
     "version": "1.0.0",
     "releases": 1,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-09-29T23:12:37+07:00",
+    "updated": "2026-11-23T12:46:25+07:00",
     "permissions": [],
-    "icon": "/catalog/apps/labs.doan.ipduo.fitness/1.0.0+f7f7c1a1/icon-1024.png",
+    "icon": "/catalog/apps/labs.doan.ipduo.fitness/1.0.0+9f1c1fa3/icon-256.webp",
     "changelog": "# 1.0.0\n\nActivity rings, workouts and awards over the health book, kept in the app\nstorage and shared by both displays.\n"
   },
   {
@@ -582,9 +582,9 @@ export const CATALOG: CatalogApp[] = [
     "version": "1.0.0",
     "releases": 1,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-09-19T22:45:01+07:00",
+    "updated": "2026-11-23T12:46:25+07:00",
     "permissions": [],
-    "icon": "/catalog/apps/labs.doan.ipduo.freeform/1.0.0+0b4c5a16/icon-1024.png",
+    "icon": "/catalog/apps/labs.doan.ipduo.freeform/1.0.0+426d945b/icon-256.webp",
     "changelog": "# 1.0.0\n\nFreehand ink on a canvas with a palette of inks.\n"
   },
   {
@@ -597,9 +597,9 @@ export const CATALOG: CatalogApp[] = [
     "version": "1.0.0",
     "releases": 1,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-09-29T23:12:37+07:00",
+    "updated": "2026-11-23T12:46:25+07:00",
     "permissions": [],
-    "icon": "/catalog/apps/labs.doan.ipduo.health/1.0.0+5cafa752/icon-1024.png",
+    "icon": "/catalog/apps/labs.doan.ipduo.health/1.0.0+6cc1df97/icon-256.webp",
     "changelog": "# 1.0.0\n\nThe health book with Summary, Browse and Sharing, kept in the app storage\nand shared by both displays.\n"
   },
   {
@@ -612,9 +612,9 @@ export const CATALOG: CatalogApp[] = [
     "version": "1.0.0",
     "releases": 1,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-09-29T23:12:37+07:00",
+    "updated": "2026-11-23T12:46:25+07:00",
     "permissions": [],
-    "icon": "/catalog/apps/labs.doan.ipduo.home/1.0.0+eeeb9790/icon-1024.png",
+    "icon": "/catalog/apps/labs.doan.ipduo.home/1.0.0+75f38e1a/icon-256.webp",
     "changelog": "# 1.0.0\n\nRooms and accessories with scenes and status rows, kept in the app storage\nand shared by both displays.\n"
   },
   {
@@ -627,14 +627,14 @@ export const CATALOG: CatalogApp[] = [
     "version": "1.0.0",
     "releases": 1,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-11-22T00:18:07+07:00",
+    "updated": "2026-11-23T12:46:25+07:00",
     "permissions": [
       {
         "name": "geolocation",
         "label": "Location"
       }
     ],
-    "icon": "/catalog/apps/labs.doan.ipduo.maps/1.0.0+e1f5d166/icon-1024.png",
+    "icon": "/catalog/apps/labs.doan.ipduo.maps/1.0.0+9ad32c7b/icon-256.webp",
     "changelog": "# 1.0.0\n\nLive search, routing and the blue dot over the declared tile, geocoder and\nrouter origins, with the running map shared by both displays.\n"
   },
   {
@@ -647,7 +647,7 @@ export const CATALOG: CatalogApp[] = [
     "version": "1.0.0",
     "releases": 1,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-11-22T00:18:07+07:00",
+    "updated": "2026-11-23T12:46:25+07:00",
     "permissions": [
       {
         "name": "microphone",
@@ -658,7 +658,7 @@ export const CATALOG: CatalogApp[] = [
         "label": "Files"
       }
     ],
-    "icon": "/catalog/apps/labs.doan.ipduo.memos/1.0.0+14c715a9/icon-1024.png",
+    "icon": "/catalog/apps/labs.doan.ipduo.memos/1.0.0+99eedd2e/icon-256.webp",
     "changelog": "# 1.0.0\n\nRecord, trim, replace, play and organize voice memos; capture and file writes\nrun on the session owner and the audio lives in the app's file store.\n"
   },
   {
@@ -671,9 +671,9 @@ export const CATALOG: CatalogApp[] = [
     "version": "1.2.0",
     "releases": 1,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-09-26T21:43:15+07:00",
+    "updated": "2026-11-23T12:46:25+07:00",
     "permissions": [],
-    "icon": "/catalog/apps/labs.doan.ipduo.news/1.2.0+69e12ca2/icon-1024.png",
+    "icon": "/catalog/apps/labs.doan.ipduo.news/1.2.0+f9f68e63/icon-256.webp",
     "changelog": "# 1.2.0\n\nFeeds move to DEV Community (dev.to): real articles with real cover photography instead of lettered tiles. Images are fetched through a resizer and painted as data URIs, so they work inside the app's document policy, and they fade in over each story's seeded gradient. Articles open with the cover art and the piece itself, and discussions come from the story's own comment thread. Search still reaches Hacker News via Algolia. The sidebar now clears the home-bar area, so its source card is no longer clipped.\n\n# 1.1.0\n\nRebuilt as Apple News for the Duo: a floating glass sidebar (channels, followed topics, Saved Stories, History) on the inner display and a tab bar on the cover. Today opens with a Top Story hero over a Latest wire, articles push over the whole app in a serif column with the live discussion underneath, and every list animates in staggered. Feeds cache through storage so the mirror copy paints the same stories without fetching.\n\n# 1.0.0\n\nHacker News front page dressed as Apple News, opening stories in Safari.\n"
   },
   {
@@ -686,7 +686,7 @@ export const CATALOG: CatalogApp[] = [
     "version": "1.1.0",
     "releases": 1,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-09-25T20:29:05+07:00",
+    "updated": "2026-11-23T12:46:25+07:00",
     "permissions": [
       {
         "name": "photos",
@@ -697,7 +697,7 @@ export const CATALOG: CatalogApp[] = [
         "label": "Write clipboard"
       }
     ],
-    "icon": "/catalog/apps/labs.doan.ipduo.notes/1.1.0+03c0a2b4/icon-1024.png",
+    "icon": "/catalog/apps/labs.doan.ipduo.notes/1.1.0+1a5f78f1/icon-256.webp",
     "changelog": "# 1.1.0\n\nRebuild Notes to match Apple's: a rich-text document model behind a block\neditor (Title, Heading, Subheading, Body, Monostyled, Block Quote, bold,\nitalic, underline, strikethrough, bulleted, dashed and numbered lists with\nindent, tappable checklists, tables with growing rows and columns, inline\nphotos and auto-linked URLs), custom undo and redo, find-in-note with live\nhighlights, and a Markup canvas with inks, widths, eraser and undo kept beside\nthe document. Notes pin, lock behind the side button's double-press, move\nbetween folders and drop into Recently Deleted with a 30-day clock, a recover\npath and media cleanup on final delete. The folders rail gains iCloud,\nuser folders with rename and delete, the bin and a #tag strip mined from the\ndocuments; the list gains a Pinned section, date groups, a gallery view,\nsort orders, search and per-note menus; and the folded phone walks\nFolders, list, note.\n\n# 1.0.0\n\nRun Notes in an isolated document with persistent text, shared session navigation\nand explicit saving and failure states.\n"
   },
   {
@@ -710,14 +710,14 @@ export const CATALOG: CatalogApp[] = [
     "version": "1.0.0",
     "releases": 1,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-09-21T21:34:57+07:00",
+    "updated": "2026-11-23T12:46:25+07:00",
     "permissions": [
       {
         "name": "photos",
         "label": "Photos"
       }
     ],
-    "icon": "/catalog/apps/labs.doan.ipduo.photos/1.0.0+817424a2/icon-1024.png",
+    "icon": "/catalog/apps/labs.doan.ipduo.photos/1.0.0+76af3b76/icon-256.webp",
     "changelog": "# 1.0.0\n\nThe photos taken in Camera, read through the Photos service, with a full-bleed viewer.\n"
   },
   {
@@ -730,9 +730,9 @@ export const CATALOG: CatalogApp[] = [
     "version": "1.1.1",
     "releases": 1,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-11-22T00:18:07+07:00",
+    "updated": "2026-11-23T12:46:25+07:00",
     "permissions": [],
-    "icon": "/catalog/apps/labs.doan.ipduo.reminders/1.1.1+e81d4349/icon-1024.png",
+    "icon": "/catalog/apps/labs.doan.ipduo.reminders/1.1.1+16d15444/icon-256.webp",
     "changelog": "# 1.1.1\n\nThe cover no longer shows a blurred sliver of a pushed page over the Lists\nedge: the kit's Push draws a sheet that mounts already-open at rest instead of\nreplaying its slide on the copy the fold brings up. The destination header's\nShare button works, writing the list's name and its reminders to the clipboard\nwhere no system share sheet can reach.\n\n# 1.1.0\n\nA full Reminders rebuild after the iPad app: a glass sidebar of Today,\nScheduled, All, Flagged and Completed tiles with My Lists and tags on the inner\ndisplay, push navigation on the cover, round tinted checkboxes, inline editing,\na details sheet with dates, flags, priorities, tags and subtasks, list editing,\nsearch and a legacy tasks migration - all in the app storage, shared by both\ndisplays.\n\n# 1.0.0\n\nA checklist kept in the app storage, shared by both displays.\n"
   },
   {
@@ -745,9 +745,9 @@ export const CATALOG: CatalogApp[] = [
     "version": "1.0.0",
     "releases": 1,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-09-29T23:12:37+07:00",
+    "updated": "2026-11-23T12:46:25+07:00",
     "permissions": [],
-    "icon": "/catalog/apps/labs.doan.ipduo.stocks/1.0.0+ab5dea89/icon-1024.png",
+    "icon": "/catalog/apps/labs.doan.ipduo.stocks/1.0.0+015d61e6/icon-256.webp",
     "changelog": "# 1.0.0\n\nLive quotes, charts and business headlines over the declared feeds, with the\nwatchlist kept in the app storage and shared by both displays.\n"
   },
   {
@@ -760,9 +760,9 @@ export const CATALOG: CatalogApp[] = [
     "version": "1.0.0",
     "releases": 1,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-09-29T23:12:37+07:00",
+    "updated": "2026-11-23T12:46:25+07:00",
     "permissions": [],
-    "icon": "/catalog/apps/labs.doan.ipduo.tips/1.0.0+188223bf/icon-1024.png",
+    "icon": "/catalog/apps/labs.doan.ipduo.tips/1.0.0+ac001b8a/icon-256.webp",
     "changelog": "# 1.0.0\n\nCollections, the tip of the day and saved bookmarks, kept in the app storage\nand shared by both displays.\n"
   },
   {
@@ -775,9 +775,9 @@ export const CATALOG: CatalogApp[] = [
     "version": "1.0.0",
     "releases": 1,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-09-29T23:12:37+07:00",
+    "updated": "2026-11-23T12:46:25+07:00",
     "permissions": [],
-    "icon": "/catalog/apps/labs.doan.ipduo.wallet/1.0.0+f84a3607/icon-1024.png",
+    "icon": "/catalog/apps/labs.doan.ipduo.wallet/1.0.0+dd7a34ff/icon-256.webp",
     "changelog": "# 1.0.0\n\nThe pass book with the card fan, double-click pay sheet and add-pass flow,\nkept in the app storage and shared by both displays.\n"
   },
   {
@@ -790,14 +790,14 @@ export const CATALOG: CatalogApp[] = [
     "version": "1.1.0",
     "releases": 1,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-09-27T22:54:44+07:00",
+    "updated": "2026-11-23T12:46:25+07:00",
     "permissions": [
       {
         "name": "geolocation",
         "label": "Location"
       }
     ],
-    "icon": "/catalog/apps/labs.doan.ipduo.weather/1.1.0+0f012118/icon-1024.png",
+    "icon": "/catalog/apps/labs.doan.ipduo.weather/1.1.0+ddcd7cb9/icon-256.webp",
     "changelog": "# 1.1.0\n\nLaunch now asks for the device's place on its own: the geolocation prompt runs first\nand the public IP answers when the prompt is refused, unnamed or times out, named\nthrough a free reverse geocoder. My Location files itself first in the list, cannot\nbe removed, and refreshes quietly on later launches while permission holds.\n\nThe inner display becomes the iPad layout: a floating glass sidebar carries the\nsearch field, the units and location menu, and sky-tinted location cards beside the\ndetail pane, with a sidebar toggle in the top bar. The cover display keeps the\niPhone list and bottom bar.\n\n# 1.0.0\n\nIsolated Weather with owner-only forecast requests, shared persistent preferences,\nrefresh commands, delegated geolocation and declarative widget snapshots.\n\nRedesigned after the iOS Weather app: large hero temperature, condition-driven sky\nbackgrounds with moon, stars, clouds, rain, snow and fog layers, frosted glass cards,\nSF Symbol condition glyphs, an hourly strip with sunrise and sunset, ten-day rows with\ntemperature range bars and a today marker, visual detail tiles (UV, sunrise/sunset arc,\nwind compass, feels like, 24-hour precipitation bars, humidity, visibility, pressure\ngauge, air quality from Open-Meteo), sky-card locations list, and a page-dot toolbar\nwith a bottom bar on the outer display.\n"
   }
 ]
@@ -853,7 +853,7 @@ export const SHELL: {
     "mock": true,
     "changelog": null,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-09-19T22:45:01+07:00"
+    "updated": "2026-11-23T12:46:25+07:00"
   },
   {
     "name": "Calendar",
@@ -873,7 +873,7 @@ export const SHELL: {
     "mock": false,
     "changelog": null,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-11-22T00:18:07+07:00"
+    "updated": "2026-11-23T12:46:25+07:00"
   },
   {
     "name": "Mail",
@@ -881,7 +881,7 @@ export const SHELL: {
     "mock": true,
     "changelog": null,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-09-19T22:45:01+07:00"
+    "updated": "2026-11-23T12:46:25+07:00"
   },
   {
     "name": "Clock",
@@ -907,7 +907,7 @@ export const SHELL: {
     "mock": true,
     "changelog": null,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-09-19T22:45:01+07:00"
+    "updated": "2026-11-23T12:46:25+07:00"
   },
   {
     "name": "News",
@@ -933,7 +933,7 @@ export const SHELL: {
     "mock": true,
     "changelog": null,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-11-22T00:18:07+07:00"
+    "updated": "2026-11-23T12:46:25+07:00"
   },
   {
     "name": "Weather",
@@ -971,7 +971,7 @@ export const SHELL: {
     "mock": true,
     "changelog": null,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-09-19T22:45:01+07:00"
+    "updated": "2026-11-23T12:46:25+07:00"
   },
   {
     "name": "Preview",
@@ -979,7 +979,7 @@ export const SHELL: {
     "mock": true,
     "changelog": null,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-09-19T22:45:01+07:00"
+    "updated": "2026-11-23T12:46:25+07:00"
   },
   {
     "name": "Contacts",
@@ -1005,7 +1005,7 @@ export const SHELL: {
     "mock": true,
     "changelog": null,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-11-22T00:18:07+07:00"
+    "updated": "2026-11-23T12:46:25+07:00"
   },
   {
     "name": "Safari",
@@ -1013,7 +1013,7 @@ export const SHELL: {
     "mock": false,
     "changelog": null,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-11-22T00:18:07+07:00"
+    "updated": "2026-11-23T12:46:25+07:00"
   },
   {
     "name": "Messages",
@@ -1021,7 +1021,7 @@ export const SHELL: {
     "mock": true,
     "changelog": null,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-09-26T22:38:26+07:00"
+    "updated": "2026-11-23T12:46:25+07:00"
   },
   {
     "name": "Music",
@@ -1029,7 +1029,7 @@ export const SHELL: {
     "mock": false,
     "changelog": null,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-11-22T00:18:07+07:00"
+    "updated": "2026-11-23T12:46:25+07:00"
   },
   {
     "name": "App Store",
@@ -1037,7 +1037,7 @@ export const SHELL: {
     "mock": false,
     "changelog": null,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-09-25T09:04:21+07:00"
+    "updated": "2026-11-23T12:46:25+07:00"
   },
   {
     "name": "Calculator",
@@ -1057,7 +1057,7 @@ export const SHELL: {
     "mock": true,
     "changelog": null,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-11-22T00:18:07+07:00"
+    "updated": "2026-11-23T12:46:25+07:00"
   },
   {
     "name": "Podcasts",
@@ -1065,7 +1065,7 @@ export const SHELL: {
     "mock": true,
     "changelog": null,
     "created": "2026-09-17T16:00:24+07:00",
-    "updated": "2026-11-22T00:18:07+07:00"
+    "updated": "2026-11-23T12:46:25+07:00"
   },
   {
     "name": "Books",

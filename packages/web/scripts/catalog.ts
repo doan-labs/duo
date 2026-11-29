@@ -89,7 +89,7 @@ const shelf = Object.entries(index.apps).map(([id, app]) => {
     created: committed?.created ?? released[0]!,
     updated: committed?.updated ?? released.at(-1)!,
     permissions: (app.permissions ?? []).map((name) => ({ name, label: PERMISSIONS[name].label })),
-    icon: `/catalog/apps/${id}/${releaseId(newest)}/icon-1024.png`,
+    icon: `/catalog/apps/${id}/${releaseId(newest)}/${index.apps[id]!.releases[0]!.icon ?? 'icon-1024.png'}`,
     changelog: changelog(source)
   }
 })
