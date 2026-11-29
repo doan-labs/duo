@@ -75,7 +75,8 @@ async function sync() {
   const installed = await allInstalled()
   const seeded = await seededApps()
   const bundled = await preinstalledApps()
-  const system = (id: string) => seeded.has(id) || bundled.has(id)
+  const system = (id: string, current?: { source?: string }) =>
+    (!current || (current.source ?? location.origin) === location.origin) && (seeded.has(id) || bundled.has(id))
   const local: StoreRow[] = []
   for (const app of installed) {
     if (app.state === 'removing' || catalog.apps[app.id]) continue
@@ -94,7 +95,7 @@ async function sync() {
       failed: app.failedVersion,
       recovery: !!app.recovery,
       compatible: supports(bundle.release.build.sdk),
-      preinstalled: system(app.id),
+      preinstalled: system(app.id, app),
       error: errors.get(app.id),
       icon: localIcon(app.id, app.current, bundle.icons[0]),
       repo: manifest.repo
@@ -136,7 +137,7 @@ async function sync() {
           failed: current?.failedVersion,
           recovery: !!current?.recovery,
           compatible: !!release,
-          preinstalled: system(id),
+          preinstalled: system(id, current),
           progress: progress.get(id),
           error: errors.get(id),
           icon: release ? iconPath(source, id, release.release, release.icon ?? 'icon-1024.png') : undefined,

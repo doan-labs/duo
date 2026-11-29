@@ -984,7 +984,9 @@ offline reinstall on the web is not promised.
 
 Accepted with change (R4): seeding writes `marks[id].seeded`. Current product behavior
 follows decision 70: preinstalled rows are system rows whether seeded or fetched through
-the Store, so the App Store and Settings do not offer Remove for them.
+the first-party Store, so the App Store and Settings do not offer Remove for them. A
+conflicting release of the same id installed from an external developer catalog remains a
+normal removable third-party install; the bundled updater leaves its provenance untouched.
 
 ### 4.4 Install
 

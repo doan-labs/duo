@@ -47,4 +47,4 @@ A newer compatible release in the same catalog shows as an update. Updates bind 
 
 ## Bundled apps
 
-The desktop simulator seeds its bundled apps from its own preinstalled catalog on first run; the web downloads each bundled release only when its scene first opens. Bundled apps are system rows before and after that first install, so the Store does not offer Remove for them.
+The desktop simulator seeds its bundled apps from its own preinstalled catalog on first run; the web downloads each bundled release only when its scene first opens. Bundled apps are system rows before and after that first install, so the Store does not offer Remove for them. A conflicting release installed from an external developer catalog stays removable.

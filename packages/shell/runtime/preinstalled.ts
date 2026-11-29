@@ -47,6 +47,7 @@ export async function ensurePreinstalled(id: string) {
   const bundled = (await loadPreinstalled()).get(id)
   if (!bundled) return
   const installed = await getInstalled(id)
+  if (installed && (installed.source ?? location.origin) !== location.origin) return
   if (installed && [installed.current, installed.candidate, installed.failedVersion].includes(bundled.release.release))
     return
   await install(id, bundled.base, bundled.release, {

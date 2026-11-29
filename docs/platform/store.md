@@ -111,7 +111,8 @@ Document size is 1 MiB soft / 4 MiB hard; complete releases have an 8 MiB hard c
 OPEN launches the stored document through the sandbox. The desktop seeds the preinstalled official
 apps from separate bundled releases at first boot; the web downloads the same verified releases only
 when their scenes first open. Preinstalled rows are system rows whether they were seeded or fetched
-through the Store, so the App Store and Settings do not offer Remove for them. Native bundled
+through the first-party Store, so the App Store and Settings do not offer Remove for them. An external
+developer-catalog release using the same id is not a system row and remains removable. Native bundled
 assets can support offline installation; a network URL on the web is not an offline cache guarantee.
 
 Remove marks the record as removing and bumps generation before revoking views. After
