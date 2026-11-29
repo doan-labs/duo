@@ -182,8 +182,12 @@ async function mirrorModel() {
     const pinned = new THREE.LoadingManager()
     pinned.setURLModifier((url) => {
       if (url.startsWith('blob:')) return url
-      const resolved = new URL(url, location.href)
-      return resolved.origin === location.origin && resolved.pathname.startsWith('/model/') ? url : 'data:,'
+      try {
+        const resolved = new URL(url, location.href)
+        return resolved.origin === location.origin && resolved.pathname.startsWith('/model/') ? url : 'data:,'
+      } catch {
+        return 'data:,'
+      }
     })
     return await new Promise<THREE.Group>((resolve, reject) => {
       new USDLoader(pinned).parse(buffer.buffer, '/model/', resolve, reject)

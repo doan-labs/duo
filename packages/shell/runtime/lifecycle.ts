@@ -200,7 +200,9 @@ export async function install(
   return appLock(id, async () => {
     await transaction(['installed', 'releases', 'marks'], 'readwrite', async (tx) => {
       const current = await read<Installed>(tx, 'installed', id)
-      if (current?.state === 'removing') throw new PlatformError('E_STALE')
+      // A row another catalog installed meanwhile is never adopted, even holding the same release.
+      if (current?.state === 'removing' || (current && (current.source ?? location.origin) !== source))
+        throw new PlatformError('E_STALE')
       // A concurrent install that already holds this release leaves nothing to undo; any other
       // change since the decision (a removal, an activation, another staged release) makes it stale.
       const holds = !!current && [current.current, current.candidate].includes(next)
