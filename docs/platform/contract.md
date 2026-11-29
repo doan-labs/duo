@@ -1120,8 +1120,9 @@ Remove App
 ```
 
 Settled: baked apps offer Remove from Home Screen only. Preinstalled isolated
-apps uninstall fully; the store offers them again from the local source on
-desktop and from the network on the web.
+apps are system rows with no Remove (section 4.3, decisions 116 and 118);
+uninstall stays for installs from another catalog and for rows already
+`removing`.
 
 ## 5. First integrated app: Notes
 
