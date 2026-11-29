@@ -613,7 +613,7 @@ function Sheet({ entry, onClose, back }: { entry: Entry; onClose: () => void; ba
           <Glyph name="x" />
         </button>
         <div {...stylex.props(styles.sheetHead)}>
-          <img src={entry.icon} alt="" width={1024} height={1024} {...stylex.props(styles.sheetIcon)} />
+          <img src={entry.icon} alt="" width={256} height={256} {...stylex.props(styles.sheetIcon)} />
           <span {...stylex.props(styles.sheetInfo)}>
             <span id="app-sheet-name" {...stylex.props(styles.sheetName)}>
               {entry.name}

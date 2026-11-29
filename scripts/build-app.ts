@@ -185,13 +185,16 @@ export async function buildApp(
   )
     throw new Error('Icon must be a 1024px square PNG')
   const page = new TextEncoder().encode(html)
+  const encoded = await displayIcon(join(folder, manifest.icon))
+  const lent = await publishedIcon(manifest.id, manifest.version, hash(page))
+  // Encoder drift and a redrawn icon look the same from here, so say which bytes won.
+  if (lent && hash(lent) !== hash(encoded))
+    console.warn(
+      `${manifest.id}@${manifest.version}: kept the published display icon; a changed icon needs a version bump`
+    )
   const files = new Map<string, Uint8Array>([
     ['app.html', page],
-    [
-      'icon-256.webp',
-      (await publishedIcon(manifest.id, manifest.version, hash(page))) ??
-        (await displayIcon(join(folder, manifest.icon)))
-    ]
+    ['icon-256.webp', lent ?? encoded]
   ])
   const sdk = await Bun.file(join(sdkRoot, 'package.json')).json()
   const kit = await Bun.file(join(kitRoot, 'package.json')).json()

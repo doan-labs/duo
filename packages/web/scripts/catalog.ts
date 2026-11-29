@@ -1,5 +1,5 @@
 // The curated catalog the hosted Store loads at /catalog/index.json: the immutable
-// release tree published to the `catalog` branch, plus the bundled Notes and Weather
+// release tree published to the `catalog` branch, plus the bundled preinstalled
 // releases the root build wrote to dist/cdn, merged by the same publisher CI uses.
 // Without the branch (a fresh fork, offline) the bundled releases alone are served.
 import { spawnSync } from 'node:child_process'

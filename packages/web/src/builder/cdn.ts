@@ -4,8 +4,11 @@ export const CDN_ORIGIN = 'https://cdn.duo.doan-labs.com'
 const hex = async (bytes: Uint8Array<ArrayBuffer>) =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((n) => n.toString(16).padStart(2, '0')).join('')
 
-/** The body, or undefined once it would pass the size this build recorded: a bad mirror cannot fill memory. */
-async function capped(response: Response, size: number) {
+/**
+ * The body, or undefined once it would pass the size this build recorded: a bad mirror cannot
+ * fill memory. `progress` runs on every chunk, so a stall timer can tell slow from stuck.
+ */
+async function capped(response: Response, size: number, progress: () => void) {
   if (Number(response.headers.get('content-length') ?? 0) > size || !response.body) return undefined
   const bytes = new Uint8Array(size)
   let filled = 0
@@ -13,6 +16,7 @@ async function capped(response: Response, size: number) {
   for (;;) {
     const { done, value } = await reader.read()
     if (done) return filled === size ? bytes : undefined
+    progress()
     if (filled + value.length > size) {
       void reader.cancel()
       return undefined
@@ -29,15 +33,26 @@ async function capped(response: Response, size: number) {
  */
 export async function builderAsset(path: string, sha256: string, size: number) {
   const urls = globalThis.location?.hostname === 'duo.doan-labs.com' ? [`${CDN_ORIGIN}${path}`, path] : [path]
-  for (const url of urls) {
+  for (const [i, url] of urls.entries()) {
+    // Only the mirror is cut off, and only when it stops sending: a slow link still finishes it,
+    // and the origin, the last source, keeps the whole compile budget it had before the mirror.
+    const stop = new AbortController()
+    const mirror = i < urls.length - 1
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const progress = () => {
+      clearTimeout(timer)
+      if (mirror) timer = setTimeout(() => stop.abort(), 8000)
+    }
     try {
-      // Bounded so a hung mirror falls through to the origin instead of stalling the compiler.
-      const response = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(30000) })
+      progress()
+      const response = await fetch(url, { credentials: 'omit', signal: stop.signal })
       if (!response.ok) continue
-      const bytes = await capped(response, size)
+      const bytes = await capped(response, size, progress)
       if (bytes && (await hex(bytes)) === sha256) return bytes
     } catch {
       // The next source decides; only running out of them is an error.
+    } finally {
+      clearTimeout(timer)
     }
   }
   throw new Error('Compiler assets unavailable. Reload the page.')

@@ -309,7 +309,12 @@ file). Misses must never be cached long: a long-cache miss pins a
 not-yet-published release's absence, so every status under the trees answers
 `Cache-Control: no-cache, no-transform`. The file hash is in each release's
 `release.json`; the live check is the two request classes plus a 404, each
-carrying that header.
+carrying that header. That is the origin. The R2 mirror (`cdn.duo.doan-labs.com`,
+decision 118) differs on purpose: release folders and builder files there answer
+`public, max-age=31536000, immutable` because their keys name their content, and the
+model, blog media and display thumbnails `public, max-age=86400`. A mirror object
+with the wrong bytes is not an edge rewrite: the shell's hash check rejects it and
+reads the origin, and the upload log lists immutable keys whose bytes changed.
 
 When every app on `/apps` reads Created/Updated as the deploy day, the build checkout had
 no usable history or release metadata: shell dates come from `git log` per package (a
