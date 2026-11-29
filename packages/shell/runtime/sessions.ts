@@ -5,7 +5,7 @@ import { changes, getInstalled, getRelease, type Installed, type StoredRelease }
 import { development } from './development.ts'
 import { launchAttempt, lease, ready } from './lifecycle.ts'
 import { micRelease } from './mic.ts'
-import { ensurePreinstalled } from './preinstalled.ts'
+import { bundledIndex, ensurePreinstalled } from './preinstalled.ts'
 import { MemoryKV, snapshot } from './storage.ts'
 
 export type SessionView = {
@@ -199,7 +199,10 @@ export async function session(id: string, arg?: string, force = false) {
       // activates on a later launch like any staged update.
       const bundled = !id.startsWith('dev:')
       const installed = bundled && (await getInstalled(id))
-      if (bundled && !installed)
+      // An id the reachable index does not list is not bundled: launch reports the real outcome.
+      // With the index unreachable it may be, so the first install is still tried.
+      const index = bundled && !installed ? await bundledIndex() : undefined
+      if (bundled && !installed && (!index || index.has(id)))
         await ensurePreinstalled(id).catch((error) => {
           console.warn(`First install of ${id} failed`, error)
           // "Needs a newer platform" is actionable and stays. A raw fetch or hash error means

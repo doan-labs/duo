@@ -26,10 +26,15 @@ async function publishedRelease(release: Release) {
   let live: Release
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(15000) })
-    if (!response.ok) return undefined
+    // A 404 is a genuinely new release; anything else means the reuse could not be checked.
+    if (response.status === 404) return undefined
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
     text = await response.text()
     live = JSON.parse(text)
-  } catch {
+  } catch (error) {
+    // Proceeding restamps this release under an immutable URL; readers fall back to the origin
+    // until the next deploy that reaches it, so say so rather than pass as a first build.
+    console.warn(`${release.manifest.id}: published release unreachable at ${origin} (${error}); stamping afresh`)
     return undefined
   }
   // The identity (version and payload hash) names one immutable object. Same payload, same
@@ -77,8 +82,9 @@ async function publishedIcon(id: string, version: string, pageSha256: string) {
       const webp = new TextDecoder().decode(bytes.subarray(0, 4)) + new TextDecoder().decode(bytes.subarray(8, 12))
       if (hash(bytes) === icon.sha256 && webp === 'RIFFWEBP') return bytes
     }
-  } catch {
-    // Unreachable or unexpected: encode the icon here, as a first build would.
+  } catch (error) {
+    // Encoded here instead, as a first build would; with encoder drift that is a new identity.
+    console.warn(`${id}: published display icon unreachable at ${origin} (${error}); encoding locally`)
   }
   return undefined
 }
