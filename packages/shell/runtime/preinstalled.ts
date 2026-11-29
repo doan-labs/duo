@@ -34,6 +34,7 @@ export function loadPreinstalled() {
       }
     }
     settled = bundled
+    void markBundledInstalls(bundled).catch(() => {})
     return bundled
   })()
   loading = load
@@ -64,6 +65,21 @@ export async function bundledIndex() {
   return loadPreinstalled().catch(() => undefined)
 }
 
+/**
+ * Marks every same-origin install of a bundled id as a system row. A Store GET made while the
+ * index was unreachable could not tell; this runs once the index loads.
+ */
+async function markBundledInstalls(index: Map<string, Bundled>) {
+  for (const id of index.keys()) {
+    if (marked.has(id)) continue
+    const installed = await getInstalled(id)
+    if (!installed || installed.state === 'removing' || (installed.source ?? location.origin) !== location.origin)
+      continue
+    await markSeeded(id)
+    marked.add(id)
+  }
+}
+
 /** The desktop bundle keeps its offline first-boot install; the web calls ensurePreinstalled on demand. */
 export async function seedPreinstalled() {
   for (const [id, bundled] of await loadPreinstalled())
@@ -81,6 +97,9 @@ export async function seedPreinstalled() {
  */
 export async function ensurePreinstalled(id: string) {
   const installed = await getInstalled(id)
+  // An update check runs on every launch of every installed app, so it respects the failure
+  // cooldown and skips ids the loaded index does not bundle; a first install still needs the index.
+  if (installed && (settled ? !settled.has(id) : !(await bundledIndex())?.has(id))) return
   try {
     const bundled = (await loadPreinstalled()).get(id)
     // Keyed on what is installed too: a decline only holds against the release it lost to.

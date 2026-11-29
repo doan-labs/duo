@@ -18,30 +18,53 @@ const base64Hash = (data: string) => createHash('sha256').update(data).digest('b
  * published release with this identity and these files keeps its metadata verbatim; only a new
  * version or new bytes take new metadata.
  */
-async function publishedRelease(release: Release) {
-  const origin = process.env.DUO_PUBLISHED_ORIGIN
-  if (!origin) return undefined
-  const url = `${origin}/preinstalled/apps/${release.manifest.id}/${encodeURIComponent(releaseId(release))}/release.json`
-  let text = ''
-  let live: Release | undefined
+const publishedOrigin = () => process.env.DUO_PUBLISHED_ORIGIN?.replace(/\/+$/, '')
+
+/**
+ * A file of the published site, or undefined when it answers 404. Only a 404 proves nothing is
+ * published there; any other outcome, after three tries, fails the build, since stamping afresh
+ * could publish new metadata (even new permissions) or a re-encoded icon under an identity the
+ * catalog already holds. An empty DUO_PUBLISHED_ORIGIN skips the check on purpose, for a deploy
+ * that must go out while the live site is down.
+ */
+async function published(path: string) {
+  const url = `${publishedOrigin()}/preinstalled/${path}`
   let failure: unknown
-  for (let attempt = 0; attempt < 3 && !live; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(15000) })
-      // Only a 404 proves the release is new and may be stamped afresh.
       if (response.status === 404) return undefined
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      text = await response.text()
-      live = JSON.parse(text)
+      return new Uint8Array(await response.arrayBuffer())
     } catch (error) {
       failure = error
       if (attempt < 2) await Bun.sleep(1000 * 2 ** attempt)
     }
   }
-  // Anything else could publish new metadata (even new permissions) under an identity the
-  // catalog already holds, so the build stops. An empty DUO_PUBLISHED_ORIGIN skips the check
-  // on purpose, for a deploy that must go out while the live site is down.
-  if (!live) throw new Error(`${release.manifest.id}: cannot check the published release at ${origin}: ${failure}`)
+  throw new Error(`cannot check ${url}: ${failure}; set DUO_PUBLISHED_ORIGIN= to build without reuse`)
+}
+
+const publishedJson = async <T>(path: string): Promise<T | undefined> => {
+  const bytes = await published(path)
+  if (!bytes) return undefined
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes))
+  } catch {
+    throw new Error(`${publishedOrigin()}/preinstalled/${path} is not valid JSON`)
+  }
+}
+
+async function publishedRelease(release: Release) {
+  if (!publishedOrigin()) return undefined
+  const bytes = await published(`apps/${release.manifest.id}/${encodeURIComponent(releaseId(release))}/release.json`)
+  if (!bytes) return undefined
+  const text = new TextDecoder().decode(bytes)
+  let live: Release
+  try {
+    live = JSON.parse(text)
+  } catch {
+    throw new Error(`${release.manifest.id}: the published release.json is not valid JSON`)
+  }
   // The identity (version and payload hash) names one immutable object. Same payload, same
   // metadata, whatever the commit, toolchain or manifest prose now says: only a version bump or
   // new bytes publish new metadata, as the catalog publisher already requires.
@@ -70,30 +93,24 @@ async function publishedRelease(release: Release) {
  * version bump, like any other metadata.
  */
 async function publishedIcon(id: string, version: string, pageSha256: string) {
-  const origin = process.env.DUO_PUBLISHED_ORIGIN
-  if (!origin) return undefined
-  // A 404 is an answer (nothing published there); any other failure stops the build, because an
-  // icon encoded here instead could mint a new identity for an unchanged app under encoder drift.
-  const get = async (path: string) => {
-    const response = await fetch(`${origin}/preinstalled/${path}`, { signal: AbortSignal.timeout(15000) })
-    if (response.status === 404) return undefined
-    if (!response.ok) throw new Error(`${id}: cannot check the published icon at ${origin}: HTTP ${response.status}`)
-    return response
-  }
-  const index: Catalog | undefined = await (await get('index.json'))?.json()
+  if (!publishedOrigin()) return undefined
+  const index = await publishedJson<Catalog>('index.json')
   for (const { release } of index?.apps[id]?.releases ?? []) {
     if (!release.startsWith(`${version}+`)) continue
     const base = `apps/${id}/${encodeURIComponent(release)}`
-    const live: Release | undefined = await (await get(`${base}/release.json`))?.json()
+    const live = await publishedJson<Release>(`${base}/release.json`)
     const icon = live?.files.find((f) => f.path === 'icon-256.webp')
     if (live?.files.find((f) => f.path === 'app.html')?.sha256 !== pageSha256 || !icon) continue
-    const response = await get(`${base}/icon-256.webp`)
-    if (!response) continue
-    const bytes = new Uint8Array(await response.arrayBuffer())
-    // The published site is this deploy's own previous output, trusted as much as it is to
-    // serve readers; the digest and a WebP header still keep a stray body out of a release.
-    const webp = new TextDecoder().decode(bytes.subarray(0, 4)) + new TextDecoder().decode(bytes.subarray(8, 12))
-    if (hash(bytes) === icon.sha256 && webp === 'RIFFWEBP') return bytes
+    // This release is the one to reuse, so its icon must check out: a missing, altered or
+    // non-WebP body is a broken deploy, not a first build, and encoding afresh would mint a new
+    // identity. The published site is this deploy's own previous output, trusted as much as it
+    // is to serve readers; the digest and header still keep a stray body out of a release.
+    const bytes = await published(`${base}/icon-256.webp`)
+    const webp =
+      bytes && new TextDecoder().decode(bytes.subarray(0, 4)) + new TextDecoder().decode(bytes.subarray(8, 12))
+    if (!bytes || hash(bytes) !== icon.sha256 || webp !== 'RIFFWEBP')
+      throw new Error(`${id}@${release}: the published icon is missing or does not match its digest`)
+    return bytes
   }
   return undefined
 }

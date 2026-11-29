@@ -33,6 +33,8 @@ REVALIDATED = "public, max-age=86400"
 # Release folders are named version+hash and builder files carry a hash of their bytes, so a key
 # under these prefixes can only ever hold one body.
 IMMUTABLE_PREFIXES = ("catalog/apps/", "preinstalled/apps/", "builder/")
+# v2 names one model and texture set. A cached model can meet newer textures for up to a day,
+# so a change to either bumps it here, in packages/shell/main.ts and in packages/shell/index.html.
 MODEL = "model/v2/iPhone_Duo_Render.usdc"
 TYPES = {
     ".avif": "image/avif",
@@ -123,9 +125,10 @@ class R2:
             headers["content-encoding"] = encoding
         return self.request("PUT", key, data, headers).status
 
-    def cache_header(self, key: str):
-        """The object's stored Cache-Control, which the bucket listing does not report."""
-        return self.request("HEAD", key).headers.get("cache-control")
+    def stored_headers(self, key: str):
+        """The object's stored Cache-Control and Content-Type; the listing reports neither reliably."""
+        headers = self.request("HEAD", key).headers
+        return headers.get("cache-control"), headers.get("content-type")
 
     def request(self, method: str, key: str, data: bytes = b"", extra=None):
         payload = hashlib.sha256(data).hexdigest()
@@ -161,16 +164,17 @@ def main():
         return 1
     r2 = R2()
     existing = r2.existing()
-    def stored_header(key):
+    def stored_headers(key):
         # The listing can lag a delete; an object HEAD cannot find is simply uploaded again.
         try:
-            return retried(lambda: r2.cache_header(key))
+            return retried(lambda: r2.stored_headers(key))
         except urllib.error.HTTPError as error:
             if error.code == 404:
-                return None
+                return None, None
             raise
 
     uploads = []
+    unchanged = []
     conflicts = []
     seen = set()
     for path, key in sorted(set(items())):
@@ -192,16 +196,18 @@ def main():
             conflicts.append(key)
             continue
         content_type = TYPES.get(path.suffix) or mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-        if stored == etag:
-            # Same bytes. Re-sending them is safe even under an immutable key, so an object whose
-            # stored Content-Type (reported by the listing) or Cache-Control is out of date is
-            # fixed once; the rest are done. Revalidated keys check their header with a HEAD.
-            stored_type = (existing[key].get("http_metadata") or {}).get("contentType")
-            if stored_type in (None, content_type) and (
-                cache_control(key) == IMMUTABLE or stored_header(key) == REVALIDATED
-            ):
-                continue
-        uploads.append((key, data, content_type, encoding))
+        item = (key, data, content_type, encoding)
+        # Same bytes: re-sending them is safe even under an immutable key, so the headers decide.
+        (unchanged if stored == etag else uploads).append(item)
+
+    def current(item):
+        key, _, content_type, _ = item
+        return stored_headers(key) == (cache_control(key), content_type)
+
+    # Every unchanged object's stored Cache-Control and Content-Type are checked (a HEAD each),
+    # so headers set by an earlier upload are corrected once and then left alone.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        uploads += [item for item, ok in zip(unchanged, pool.map(current, unchanged)) if not ok]
 
     def put(item):
         key, data, content_type, encoding = item

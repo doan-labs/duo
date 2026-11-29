@@ -1004,7 +1004,8 @@ GET pressed
   5. fetch each icon, same bounds and hashes
   6. one transaction: releases.put(ReleaseId)
                       installed.put({ state:'ready', current, generation: 1, attempts: 0 })
-                      marks untouched
+                      marks untouched, except a same-origin install of a bundled id,
+                      which writes marks[id].seeded here (decision 118)
      await complete                                              ← the commit point
   7. localStorage cache updated; tile appears in the first free inner cell; OPEN
 ```

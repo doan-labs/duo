@@ -2140,21 +2140,37 @@ total, so a hung mirror hands over quickly and a slow but moving download still 
 System rows. Any same-origin install of a bundled id, by first open or Store GET, writes
 `marks[id].seeded` in the same transaction as the install, so the App Store and Settings
 keep withholding Remove when the bundled index cannot be fetched, and no interrupted install
-leaves a removable bundled row.
+leaves a removable bundled row. A Store GET made while the index is unreachable cannot tell
+that the id is bundled; whenever the index next loads, the shell marks every same-origin
+install of a bundled id, so that row is removable only until then. Removing it in that
+window costs nothing lasting: a bundled app installs again on its next open (decision 116).
+A launch of an installed app checks for a bundled update only when the index lists the id,
+and respects the 30-second failure cooldown.
 
 Caches. This refines decisions 116 and 117 and the cache rule of decision 115: only release
 folders and builder files, whose keys name their content, are immutable on the mirror (the
 compiler wasm carries a hash of its bytes beside the esbuild version, so a rebuilt wasm is
-a new key). Blog media, the model and display thumbnails revalidate daily. The upload
-re-sends unchanged bytes when the stored Content-Type or Cache-Control is out of date, so
-headers set by an earlier upload are corrected once. The builder verifies its compiler
+a new key). Blog media, the model and display thumbnails revalidate daily; the model path
+carries a set version (`model/v2/`) that is bumped whenever the model or its textures
+change, so a day-old cached model never pairs with newer textures. The upload checks the
+stored Content-Type and Cache-Control of every unchanged object (one HEAD each) and
+re-sends the bytes when either is out of date, so headers set by an earlier upload are
+corrected once. The origin's own release trees are never `immutable`: Openship cannot vary
+headers by status, so they stay `no-cache, no-transform` (decision 113) and the year-long
+cache lives only on the mirror. Production builds no longer emit source maps, which were
+deployed with every build and never used by readers. The builder verifies its compiler
 files against the sizes and digests recorded at build time, reading no more than that size,
 before using mirror bytes; it leaves the mirror only when it stops sending for 10 seconds,
 and the origin read keeps the whole compile budget. The model and the Store's icons are
 display data, not code: they load from the mirror without a digest, with the same trust as
-the origin copy. The model
-falls back to the origin when the mirror fails or stalls for 10 seconds (the loader cannot
-be cancelled, so a stalled mirror request is abandoned rather than aborted), and `index.html`
+the origin copy. The cost is accepted and named: whoever can write the bucket can swap a
+Store icon (an `<img>`, never code; the app it advertises still installs by hash) or the
+model's look until the next deploy. The model document falls back to the origin when the
+mirror fails or stalls for 10 seconds (the loader cannot be cancelled, so a stalled mirror
+request is abandoned rather than aborted). Its textures, which the loader resolves next to
+the document, have no stall bound or origin fallback of their own: the bound covers the
+3.6 MB document, which is the long pole, and a mirror healthy enough to serve it serves the
+textures beside it. `index.html`
 preloads whichever of the two URLs `main.ts` loads first. A failed mirror image in the
 shell document falls back to the origin path. The upload sends the model after its
 textures, retries transient and rate-limit errors, and a failed upload warns without

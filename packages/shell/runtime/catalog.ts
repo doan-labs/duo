@@ -11,7 +11,8 @@ import { preinstalledApps } from './preinstalled.ts'
 import { boundedFetch } from './releases.ts'
 
 let catalog: Catalog = { apps: {} }
-// The hosted site serves the curated catalog at /catalog; a local shell only has the bundled /cdn output.
+// The hosted site serves the curated catalog at /catalog; /cdn exists only in a local shell build
+// (bun run dev/build), so on the hosted site it is a skipped miss.
 const DEFAULT_SOURCES = ['/catalog', '/cdn', '/preinstalled']
 const DUO_CATALOG = 'Duo catalog'
 const iconPath = (root: string, id: string, release: string, icon: string) => {
