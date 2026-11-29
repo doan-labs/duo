@@ -64,6 +64,11 @@ export function settledIndex() {
   return settled
 }
 
+/** A returned connection makes the last failure stale: the next call fetches at once. */
+export function forgetIndexFailure() {
+  failedAt = 0
+}
+
 /** The index, or undefined while it is unreachable (a recent failure answers without a request). */
 export async function bundledIndex() {
   if (!loading && Date.now() - failedAt < INDEX_COOLDOWN) return undefined

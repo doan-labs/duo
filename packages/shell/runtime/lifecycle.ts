@@ -221,7 +221,8 @@ export async function install(
         throw new PlatformError('E_STALE', CHANGED)
       // No row then and none now can still hide an install and a removal in between: every
       // install bumps the mark's generation, which survives the removal, so a moved one is stale
-      // and a removed app is never brought back by a download that started before it.
+      // and a removed app is never brought back by a download that started before it. The mark
+      // was read after `old`; an install between the two reads leaves a row, caught above.
       if (
         !current &&
         ((await read<{ generation?: number }>(tx, 'marks', id))?.generation ?? 0) !== (seeded?.generation ?? 0)

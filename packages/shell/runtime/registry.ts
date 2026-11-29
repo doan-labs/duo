@@ -6,7 +6,14 @@ import { startCatalog } from './catalog.ts'
 import { allInstalled, changes, getInstalled, getRelease, listenDatabase } from './database.ts'
 import { development, loadDevelopment } from './development.ts'
 import { reconcile, startLifecycle } from './lifecycle.ts'
-import { bundledIndex, INDEX_COOLDOWN, indexLoaded, seedPreinstalled, settledIndex } from './preinstalled.ts'
+import {
+  bundledIndex,
+  forgetIndexFailure,
+  INDEX_COOLDOWN,
+  indexLoaded,
+  seedPreinstalled,
+  settledIndex
+} from './preinstalled.ts'
 import { startWidgets } from './widgets.tsx'
 
 let revision = 0
@@ -105,7 +112,9 @@ export function bootRegistry() {
         })
       settle(2)
       addEventListener('online', () => {
-        if (!settledIndex()) settle(0)
+        if (settledIndex()) return
+        forgetIndexFailure()
+        settle(0)
       })
     }
     const dev = new URLSearchParams(location.search).get('dev')
