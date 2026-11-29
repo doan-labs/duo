@@ -2105,7 +2105,10 @@ release of the same version with the same `app.html` lends its published icon (c
 against its digest): the identity follows the code, not the encoder, and a new icon needs a
 version bump like other metadata (the build warns when it keeps a published icon over a
 different local encode). Both reuses make the deploy read its own previous output, trusted
-as much as it is to serve readers; unreachable, the build encodes and stamps afresh. Only a new version or new bytes publish new
+as much as it is to serve readers. Only a 404 there means a new release; any other failure
+fails the build (after three tries), since stamping afresh could publish new metadata under
+an identity readers already hold. An explicitly empty `DUO_PUBLISHED_ORIGIN` skips both
+reuses, for a deploy that must go out while the live site is down. Only a new version or new bytes publish new
 metadata, as the catalog publisher already requires. Every `build.at` is written as UTC so
 text and parsed comparisons agree. The mirror upload never replaces the body of a
 content-named key; changed bodies are listed at the end of the upload and the shell's hash
@@ -2127,15 +2130,17 @@ as a candidate and activates on a later launch like any staged update. A failed 
 logged and changes nothing, including on an integrity failure, whose bytes are never
 staged. A failed first install shows a plain retry message, not the raw error, and no
 Restore button, since there is nothing to restore. The fetch of `/preinstalled/index.json`
-gives up after 10 seconds so boot never waits on it; a failure is retried by the next
+gives up after 10 seconds, and boot does not wait on it: the grid paints from the
+installed rows and refreshes when the index lands; a failure is retried by the next
 caller after 30 seconds, and while the index is unreachable the grid keeps every tile
 rather than pruning bundled ones. Release downloads, from the mirror or the origin, give up
 after 10 seconds without a byte (`STALL_MS`) rather than after a fixed 30 seconds in
 total, so a hung mirror hands over quickly and a slow but moving download still finishes.
 
 System rows. Any same-origin install of a bundled id, by first open or Store GET, writes
-`marks[id].seeded`, so the App Store and Settings keep withholding Remove when the bundled
-index cannot be fetched.
+`marks[id].seeded` in the same transaction as the install, so the App Store and Settings
+keep withholding Remove when the bundled index cannot be fetched, and no interrupted install
+leaves a removable bundled row.
 
 Caches. This refines decisions 116 and 117 and the cache rule of decision 115: only release
 folders and builder files, whose keys name their content, are immutable on the mirror (the

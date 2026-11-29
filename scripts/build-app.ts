@@ -22,21 +22,26 @@ async function publishedRelease(release: Release) {
   const origin = process.env.DUO_PUBLISHED_ORIGIN
   if (!origin) return undefined
   const url = `${origin}/preinstalled/apps/${release.manifest.id}/${encodeURIComponent(releaseId(release))}/release.json`
-  let text: string
-  let live: Release
-  try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(15000) })
-    // A 404 is a genuinely new release; anything else means the reuse could not be checked.
-    if (response.status === 404) return undefined
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    text = await response.text()
-    live = JSON.parse(text)
-  } catch (error) {
-    // Proceeding restamps this release under an immutable URL; readers fall back to the origin
-    // until the next deploy that reaches it, so say so rather than pass as a first build.
-    console.warn(`${release.manifest.id}: published release unreachable at ${origin} (${error}); stamping afresh`)
-    return undefined
+  let text = ''
+  let live: Release | undefined
+  let failure: unknown
+  for (let attempt = 0; attempt < 3 && !live; attempt++) {
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(15000) })
+      // Only a 404 proves the release is new and may be stamped afresh.
+      if (response.status === 404) return undefined
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      text = await response.text()
+      live = JSON.parse(text)
+    } catch (error) {
+      failure = error
+      if (attempt < 2) await Bun.sleep(1000 * 2 ** attempt)
+    }
   }
+  // Anything else could publish new metadata (even new permissions) under an identity the
+  // catalog already holds, so the build stops. An empty DUO_PUBLISHED_ORIGIN skips the check
+  // on purpose, for a deploy that must go out while the live site is down.
+  if (!live) throw new Error(`${release.manifest.id}: cannot check the published release at ${origin}: ${failure}`)
   // The identity (version and payload hash) names one immutable object. Same payload, same
   // metadata, whatever the commit, toolchain or manifest prose now says: only a version bump or
   // new bytes publish new metadata, as the catalog publisher already requires.
@@ -67,24 +72,28 @@ async function publishedRelease(release: Release) {
 async function publishedIcon(id: string, version: string, pageSha256: string) {
   const origin = process.env.DUO_PUBLISHED_ORIGIN
   if (!origin) return undefined
-  const get = (path: string) => fetch(`${origin}/preinstalled/${path}`, { signal: AbortSignal.timeout(15000) })
-  try {
-    const index: Catalog = await (await get('index.json')).json()
-    for (const { release } of index.apps[id]?.releases ?? []) {
-      if (!release.startsWith(`${version}+`)) continue
-      const base = `apps/${id}/${encodeURIComponent(release)}`
-      const live: Release = await (await get(`${base}/release.json`)).json()
-      const icon = live.files.find((f) => f.path === 'icon-256.webp')
-      if (live.files.find((f) => f.path === 'app.html')?.sha256 !== pageSha256 || !icon) continue
-      const bytes = new Uint8Array(await (await get(`${base}/icon-256.webp`)).arrayBuffer())
-      // The published site is this deploy's own previous output, trusted as much as it is to
-      // serve readers; the digest and a WebP header still keep a stray body out of a release.
-      const webp = new TextDecoder().decode(bytes.subarray(0, 4)) + new TextDecoder().decode(bytes.subarray(8, 12))
-      if (hash(bytes) === icon.sha256 && webp === 'RIFFWEBP') return bytes
-    }
-  } catch (error) {
-    // Encoded here instead, as a first build would; with encoder drift that is a new identity.
-    console.warn(`${id}: published display icon unreachable at ${origin} (${error}); encoding locally`)
+  // A 404 is an answer (nothing published there); any other failure stops the build, because an
+  // icon encoded here instead could mint a new identity for an unchanged app under encoder drift.
+  const get = async (path: string) => {
+    const response = await fetch(`${origin}/preinstalled/${path}`, { signal: AbortSignal.timeout(15000) })
+    if (response.status === 404) return undefined
+    if (!response.ok) throw new Error(`${id}: cannot check the published icon at ${origin}: HTTP ${response.status}`)
+    return response
+  }
+  const index: Catalog | undefined = await (await get('index.json'))?.json()
+  for (const { release } of index?.apps[id]?.releases ?? []) {
+    if (!release.startsWith(`${version}+`)) continue
+    const base = `apps/${id}/${encodeURIComponent(release)}`
+    const live: Release | undefined = await (await get(`${base}/release.json`))?.json()
+    const icon = live?.files.find((f) => f.path === 'icon-256.webp')
+    if (live?.files.find((f) => f.path === 'app.html')?.sha256 !== pageSha256 || !icon) continue
+    const response = await get(`${base}/icon-256.webp`)
+    if (!response) continue
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    // The published site is this deploy's own previous output, trusted as much as it is to
+    // serve readers; the digest and a WebP header still keep a stray body out of a release.
+    const webp = new TextDecoder().decode(bytes.subarray(0, 4)) + new TextDecoder().decode(bytes.subarray(8, 12))
+    if (hash(bytes) === icon.sha256 && webp === 'RIFFWEBP') return bytes
   }
   return undefined
 }

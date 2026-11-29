@@ -140,7 +140,15 @@ export async function install(
   id: string,
   base: string,
   listed?: CatalogRelease,
-  options: { seeded?: boolean; fallbackBase?: string; trustedMirror?: boolean; progress?: (ratio: number) => void } = {}
+  options: {
+    seeded?: boolean
+    // A Store GET of a bundled id: a system row like a seeded install, but without the seeded
+    // install's ordering rules. Written with the install so no crash can leave it unmarked.
+    system?: boolean
+    fallbackBase?: string
+    trustedMirror?: boolean
+    progress?: (ratio: number) => void
+  } = {}
 ) {
   return appLock(id, async () => {
     const old = await getInstalled(id)
@@ -204,7 +212,8 @@ export async function install(
         } satisfies Installed)
       } else if (current.current !== next && current.failedVersion !== next)
         await put(tx, 'installed', id, { ...current, candidate: next, failedVersion: undefined })
-      if (options.seeded) await put(tx, 'marks', id, { ...(await read<object>(tx, 'marks', id)), seeded: true })
+      if (options.seeded || (options.system && source === location.origin))
+        await put(tx, 'marks', id, { ...(await read<object>(tx, 'marks', id)), seeded: true })
     })
     await migrateNotes(id)
     broadcast({ id })

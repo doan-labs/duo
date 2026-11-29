@@ -6,7 +6,7 @@ import { startCatalog } from './catalog.ts'
 import { allInstalled, changes, getInstalled, getRelease, listenDatabase } from './database.ts'
 import { development, loadDevelopment } from './development.ts'
 import { reconcile, startLifecycle } from './lifecycle.ts'
-import { bundledIndex, preinstalledApps, seedPreinstalled } from './preinstalled.ts'
+import { bundledIndex, seedPreinstalled, settledIndex } from './preinstalled.ts'
 import { startWidgets } from './widgets.tsx'
 
 let revision = 0
@@ -37,8 +37,9 @@ export function refreshRegistry() {
       }
       const current = new Set(installed.map((a) => a.id))
       // An unreachable bundled index says nothing about which tiles are bundled, and a pruned
-      // tile has no way back, so nothing is pruned until the index loads.
-      const bundled = await bundledIndex()
+      // tile has no way back, so nothing is pruned until the index loads. Never waited on: the
+      // load that boot starts refreshes again when it lands.
+      const bundled = settledIndex()
       if (bundled)
         for (const list of [APPS, LEFT, RIGHT])
           for (let i = list.length - 1; i >= 0; i--)
@@ -87,10 +88,14 @@ export function bootRegistry() {
       void refreshRegistry().catch(() => {})
     })
     await reconcile()
-    // The web only needs the bundled index to label rows and open scenes, and retries it on demand,
-    // so an unreachable index must not stop boot. The desktop seeds from its own bundle.
+    // The web only needs the bundled index to label rows, prune tiles and open scenes, and
+    // retries it on demand, so boot starts it and paints without it; the grid refreshes when it
+    // lands. The desktop seeds from its own bundle.
     if (isDesktop) await seedPreinstalled()
-    else await preinstalledApps()
+    else
+      void bundledIndex().then((index) => {
+        if (index) void refreshRegistry().catch(() => {})
+      })
     const dev = new URLSearchParams(location.search).get('dev')
     if (dev) {
       if (!PREVIEW_FEATURES.developmentLoader)

@@ -6,7 +6,7 @@ import type { Store, StoreRow, StoreState } from '../../sdk/store.ts'
 import { cdnMirror } from './cdn.ts'
 import { allInstalled, changes, getRelease, seededApps } from './database.ts'
 import { development, removeDevelopment } from './development.ts'
-import { install, markSeeded, restore, retry, uninstall } from './lifecycle.ts'
+import { install, restore, retry, uninstall } from './lifecycle.ts'
 import { preinstalledApps } from './preinstalled.ts'
 import { boundedFetch } from './releases.ts'
 
@@ -258,13 +258,13 @@ export const store: Store = {
       await install(id, base.mirror, release, {
         fallbackBase: base.fallback,
         trustedMirror: base.fallback !== undefined,
+        // A Store GET of a bundled app is the same system row as a first-open install.
+        system: (await preinstalledApps()).has(id),
         progress: (value) => {
           progress.set(id, value)
           void sync()
         }
       })
-      // A Store GET of a bundled app is the same system row as a first-open install.
-      if ((await preinstalledApps()).has(id)) await markSeeded(id)
     }),
   remove: (id) => action(id, () => (development.has(id) ? removeDevelopment(id) : uninstall(id))),
   retry: (id) =>

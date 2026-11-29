@@ -9,6 +9,7 @@ type Bundled = { base: string; fallbackBase?: string; release: CatalogRelease }
 let loading: Promise<Map<string, Bundled>> | undefined
 // When the last index fetch failed; bundledIndex answers "unreachable" for 30 s after it.
 let failedAt = 0
+let settled: Map<string, Bundled> | undefined
 // Bundled releases this tab already found older than the install. Without it a stale tab, or a
 // reader on a newer Store release, would refetch the bundled metadata on every open.
 const declined = new Set<string>()
@@ -32,6 +33,7 @@ export function loadPreinstalled() {
         bundled.set(id, { base: mirror, fallbackBase: mirror === origin ? undefined : origin, release })
       }
     }
+    settled = bundled
     return bundled
   })()
   loading = load
@@ -49,6 +51,11 @@ export function loadPreinstalled() {
  */
 export async function preinstalledApps() {
   return (await bundledIndex()) ?? new Map<string, Bundled>()
+}
+
+/** The index if it has already loaded, without waiting: for paths that must not block on it. */
+export function settledIndex() {
+  return settled
 }
 
 /** The index, or undefined while it is unreachable (a recent failure answers without a request). */

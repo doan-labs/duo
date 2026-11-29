@@ -8,8 +8,9 @@ apt-get install -y -qq python3 python3-venv git imagemagick >/dev/null
 # Only the upload holds the Cloudflare credentials. The build decodes community icons with
 # ImageMagick and runs package scripts; none of that should see a token that can write the CDN.
 # This checkout has no Git history, so unchanged bundled apps reuse the live release.json
-# instead of taking a new build time (scripts/build-app.ts, publishedRelease).
-export DUO_PUBLISHED_ORIGIN="${DUO_PUBLISHED_ORIGIN:-https://duo.doan-labs.com}"
+# instead of taking a new build time (scripts/build-app.ts, publishedRelease). The build fails if
+# the live site cannot be checked; set DUO_PUBLISHED_ORIGIN to an empty value to deploy without reuse.
+export DUO_PUBLISHED_ORIGIN="${DUO_PUBLISHED_ORIGIN-https://duo.doan-labs.com}"
 cdn_account="${CLOUDFLARE_ACCOUNT_ID:-}"
 cdn_token="${CLOUDFLARE_API_TOKEN:-}"
 unset CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN
