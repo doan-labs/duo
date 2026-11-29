@@ -6,6 +6,7 @@ import type { Store, StoreRow, StoreState } from '../../sdk/store.ts'
 import { allInstalled, changes, getRelease, seededApps } from './database.ts'
 import { development, removeDevelopment } from './development.ts'
 import { install, restore, retry, uninstall } from './lifecycle.ts'
+import { preinstalledApps } from './preinstalled.ts'
 import { boundedFetch } from './releases.ts'
 
 let catalog: Catalog = { apps: {} }
@@ -63,6 +64,8 @@ function valid(value: unknown): value is Catalog {
 async function sync() {
   const installed = await allInstalled()
   const seeded = await seededApps()
+  const bundled = await preinstalledApps()
+  const system = (id: string) => seeded.has(id) || bundled.has(id)
   const local: StoreRow[] = []
   for (const app of installed) {
     if (app.state === 'removing' || catalog.apps[app.id]) continue
@@ -81,7 +84,7 @@ async function sync() {
       failed: app.failedVersion,
       recovery: !!app.recovery,
       compatible: supports(bundle.release.build.sdk),
-      preinstalled: seeded.has(app.id),
+      preinstalled: system(app.id),
       error: errors.get(app.id),
       icon: localIcon(app.id, app.current, bundle.icons[0]),
       repo: manifest.repo
@@ -123,7 +126,7 @@ async function sync() {
           failed: current?.failedVersion,
           recovery: !!current?.recovery,
           compatible: !!release,
-          preinstalled: seeded.has(id),
+          preinstalled: system(id),
           progress: progress.get(id),
           error: errors.get(id),
           icon: release ? `${source}/apps/${id}/${release.release}/${release.icon ?? 'icon-1024.png'}` : undefined,
