@@ -1,3 +1,6 @@
+/** What a refused texture loads instead: no request, an untextured material. */
+export const REFUSED = 'data:,'
+
 /**
  * The URL a texture named by the mirror's model document may load from. The document is not
  * digest-checked, and USDLoader passes an absolute texture path through unchanged, so every image
@@ -7,8 +10,6 @@
  * Applied as a LoadingManager URL modifier: in three 0.187 every USD texture loads through
  * ImageLoader, which calls `manager.resolveURL` first.
  */
-export const REFUSED = 'data:,'
-
 export function pinnedTexture(url: string, origin: string) {
   if (url.startsWith('blob:')) return url
   try {
