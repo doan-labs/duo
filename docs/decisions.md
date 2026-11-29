@@ -2046,6 +2046,12 @@ so `/catalog/apps/`, `/cdn/apps/` and `/preinstalled/apps/` are served as
 operational caveat is the same one as before: publication must copy a complete release before an
 index references it; the cache header does not create that ordering requirement.
 
+Amended by decision 118, the original text kept above: the immutable header is not applied on
+the origin, because Openship cannot limit it to hits and a year-cached 404 would pin a release's
+absence; the origin's release trees stay `no-cache, no-transform` as decision 113 set them, and
+the year-long cache lives on the R2 mirror. The model script keeps the downloaded USDZ in
+`.cache/` so a re-run skips the download, and removes only a stale copy from `public/model`.
+
 ## 116. Release metadata is reproducible, and system rows come from the bundled catalog
 
 2026-11-29, accepted. Immutable release URLs must be immutable in fact, not only in
@@ -2165,16 +2171,24 @@ and the origin read keeps the whole compile budget. The model and the Store's ic
 display data, not code: they load from the mirror without a digest, with the same trust as
 the origin copy. The cost is accepted and named: whoever can write the bucket can swap a
 Store icon (an `<img>`, never code; the app it advertises still installs by hash) or the
-model's look until the next deploy. The model document falls back to the origin when the
-mirror fails or stalls for 10 seconds (the loader cannot be cancelled, so a stalled mirror
-request is abandoned rather than aborted). Its textures, which the loader resolves next to
-the document, have no stall bound or origin fallback of their own: the bound covers the
-3.6 MB document, which is the long pole, and a mirror healthy enough to serve it serves the
-textures beside it. `index.html`
-preloads whichever of the two URLs `main.ts` loads first. A failed mirror image in the
-shell document falls back to the origin path. The upload sends the model after its
-textures, retries transient and rate-limit errors, and a failed upload warns without
-failing the deploy, since every reader has the origin fallback. The bucket must allow
+model's look until the next deploy. Only the 3.6 MB model document comes from the mirror.
+three.js loads the textures it names as plain images without CORS mode, which would taint
+WebGL from another origin, so the shell fetches the document itself and parses it against
+the origin's `/model/`: the 1.8 MB of textures always load same-origin, exactly as before
+this decision. The shell's own fetch aborts after 10 seconds without a byte and falls back
+to the origin, so a stalled mirror is cancelled, not left downloading beside the fallback,
+and its default credentials match the `crossorigin=anonymous` preload in `index.html`,
+which preloads whichever of the two URLs `main.ts` loads first. A failed mirror image in the
+shell document falls back to the origin path. Release downloads also carry a total budget
+(30 seconds plus 16 KiB/s of the declared size), so a host that trickles bytes cannot hold an
+app's install lock indefinitely. The upload retries transient and rate-limit errors, and a
+failed upload warns without failing the deploy, since every reader has the origin fallback;
+until the next deploy each reader then spends one failed mirror request per file before it.
+A deploy that uploads but never publishes leaves new release metadata only on the mirror, so
+the next build reuses a release found there (`DUO_PUBLISHED_MIRROR`) when the origin has none,
+and the immutable mirror key and the origin never diverge. Metadata reuse is first-party
+only: it reads `/preinstalled/`; community releases keep their identity through the catalog
+publisher's provenance checks instead. The bucket must allow
 cross-origin GET from the site (it does today); without that, every mirror read falls back
 and the mirror saves nothing.
 

@@ -27,8 +27,8 @@ const publishedOrigin = () => process.env.DUO_PUBLISHED_ORIGIN?.replace(/\/+$/, 
  * catalog already holds. An empty DUO_PUBLISHED_ORIGIN skips the check on purpose, for a deploy
  * that must go out while the live site is down.
  */
-async function published(path: string) {
-  const url = `${publishedOrigin()}/preinstalled/${path}`
+async function published(path: string, origin = publishedOrigin()) {
+  const url = `${origin}/preinstalled/${path}`
   let failure: unknown
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
@@ -44,27 +44,34 @@ async function published(path: string) {
   throw new Error(`cannot check ${url}: ${failure}; set DUO_PUBLISHED_ORIGIN= to build without reuse`)
 }
 
-const publishedJson = async <T>(path: string): Promise<T | undefined> => {
-  const bytes = await published(path)
-  if (!bytes) return undefined
+/** Parsed published JSON, refusing a body whose shape the reuse checks cannot read. */
+function publishedShape<T>(path: string, bytes: Uint8Array, ok: (value: Record<string, unknown>) => boolean): T {
+  let value: unknown
   try {
-    return JSON.parse(new TextDecoder().decode(bytes))
+    value = JSON.parse(new TextDecoder().decode(bytes))
   } catch {
-    throw new Error(`${publishedOrigin()}/preinstalled/${path} is not valid JSON`)
+    value = undefined
   }
+  if (!value || typeof value !== 'object' || !ok(value as Record<string, unknown>))
+    throw new Error(`cannot check ${publishedOrigin()}/preinstalled/${path}: not the expected JSON`)
+  return value as T
 }
+const releaseShape = (v: Record<string, unknown>) =>
+  !!v.manifest && typeof v.manifest === 'object' && Array.isArray(v.files) && !!v.build && typeof v.build === 'object'
+
+// One build process builds every bundled app; the published index is the same for all of them.
+let publishedIndex: Promise<Catalog | undefined> | undefined
 
 async function publishedRelease(release: Release) {
   if (!publishedOrigin()) return undefined
-  const bytes = await published(`apps/${release.manifest.id}/${encodeURIComponent(releaseId(release))}/release.json`)
+  const path = `apps/${release.manifest.id}/${encodeURIComponent(releaseId(release))}/release.json`
+  // A deploy that filled the mirror but never published the site leaves this identity only on the
+  // mirror, where its key is immutable: reusing that copy keeps the two from diverging for good.
+  const mirror = process.env.DUO_PUBLISHED_MIRROR?.replace(/\/+$/, '')
+  const bytes = (await published(path)) ?? (mirror ? await published(path, mirror) : undefined)
   if (!bytes) return undefined
   const text = new TextDecoder().decode(bytes)
-  let live: Release
-  try {
-    live = JSON.parse(text)
-  } catch {
-    throw new Error(`${release.manifest.id}: the published release.json is not valid JSON`)
-  }
+  const live = publishedShape<Release>(path, bytes, releaseShape)
   // The identity (version and payload hash) names one immutable object. Same payload, same
   // metadata, whatever the commit, toolchain or manifest prose now says: only a version bump or
   // new bytes publish new metadata, as the catalog publisher already requires.
@@ -94,23 +101,29 @@ async function publishedRelease(release: Release) {
  */
 async function publishedIcon(id: string, version: string, pageSha256: string) {
   if (!publishedOrigin()) return undefined
-  const index = await publishedJson<Catalog>('index.json')
-  for (const { release } of index?.apps[id]?.releases ?? []) {
-    if (!release.startsWith(`${version}+`)) continue
+  publishedIndex ??= published('index.json').then((bytes) =>
+    bytes ? publishedShape<Catalog>('index.json', bytes, (v) => !!v.apps && typeof v.apps === 'object') : undefined
+  )
+  const index = await publishedIndex
+  const releases = index?.apps[id]?.releases ?? []
+  if (!Array.isArray(releases)) throw new Error(`cannot check the published index: ${id} has no release list`)
+  for (const { release } of releases) {
+    if (typeof release !== 'string' || !release.startsWith(`${version}+`)) continue
     const base = `apps/${id}/${encodeURIComponent(release)}`
-    const live = await publishedJson<Release>(`${base}/release.json`)
+    const bytes = await published(`${base}/release.json`)
+    const live = bytes && publishedShape<Release>(`${base}/release.json`, bytes, releaseShape)
     const icon = live?.files.find((f) => f.path === 'icon-256.webp')
     if (live?.files.find((f) => f.path === 'app.html')?.sha256 !== pageSha256 || !icon) continue
     // This release is the one to reuse, so its icon must check out: a missing, altered or
     // non-WebP body is a broken deploy, not a first build, and encoding afresh would mint a new
     // identity. The published site is this deploy's own previous output, trusted as much as it
     // is to serve readers; the digest and header still keep a stray body out of a release.
-    const bytes = await published(`${base}/icon-256.webp`)
+    const image = await published(`${base}/icon-256.webp`)
     const webp =
-      bytes && new TextDecoder().decode(bytes.subarray(0, 4)) + new TextDecoder().decode(bytes.subarray(8, 12))
-    if (!bytes || hash(bytes) !== icon.sha256 || webp !== 'RIFFWEBP')
+      image && new TextDecoder().decode(image.subarray(0, 4)) + new TextDecoder().decode(image.subarray(8, 12))
+    if (!image || hash(image) !== icon.sha256 || webp !== 'RIFFWEBP')
       throw new Error(`${id}@${release}: the published icon is missing or does not match its digest`)
-    return bytes
+    return image
   }
   return undefined
 }

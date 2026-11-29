@@ -46,14 +46,6 @@ export function loadPreinstalled() {
   return load
 }
 
-/**
- * The bundled ids, or none while the index is unreachable: callers treat a miss as "not bundled".
- * Store syncs run on every progress tick, so a recent failure answers without another request.
- */
-export async function preinstalledApps() {
-  return (await bundledIndex()) ?? new Map<string, Bundled>()
-}
-
 /** The index if it has already loaded, without waiting: for paths that must not block on it. */
 export function settledIndex() {
   return settled
@@ -72,11 +64,16 @@ export async function bundledIndex() {
 async function markBundledInstalls(index: Map<string, Bundled>) {
   for (const id of index.keys()) {
     if (marked.has(id)) continue
-    const installed = await getInstalled(id)
-    if (!installed || installed.state === 'removing' || (installed.source ?? location.origin) !== location.origin)
-      continue
-    await markSeeded(id)
-    marked.add(id)
+    // One failed id must not leave the rest unmarked; it heals on its next open instead.
+    try {
+      const installed = await getInstalled(id)
+      if (!installed || installed.state === 'removing' || (installed.source ?? location.origin) !== location.origin)
+        continue
+      await markSeeded(id)
+      marked.add(id)
+    } catch (error) {
+      console.warn(`Could not mark bundled ${id} as a system app`, error)
+    }
   }
 }
 
@@ -97,11 +94,14 @@ export async function seedPreinstalled() {
  */
 export async function ensurePreinstalled(id: string) {
   const installed = await getInstalled(id)
-  // An update check runs on every launch of every installed app, so it respects the failure
-  // cooldown and skips ids the loaded index does not bundle; a first install still needs the index.
-  if (installed && (settled ? !settled.has(id) : !(await bundledIndex())?.has(id))) return
+  // An update check runs on every launch of every installed app, so it skips ids the index does
+  // not bundle. Both paths respect the failure cooldown: a first install just after a failed index
+  // fetch fails at once instead of waiting out a second timeout.
+  const index = settled ?? (await bundledIndex())
+  if (installed && !index?.has(id)) return
   try {
-    const bundled = (await loadPreinstalled()).get(id)
+    if (!index) throw new Error('Preinstalled catalog unavailable')
+    const bundled = index.get(id)
     // Keyed on what is installed too: a decline only holds against the release it lost to.
     const decision = `${id}@${installed?.current ?? ''}+${installed?.candidate ?? ''}>${bundled?.release.release}`
     if (!bundled || declined.has(decision)) return

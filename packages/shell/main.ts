@@ -136,20 +136,47 @@ const fromMirror = !isDesktop && MODEL_MIRROR.startsWith(CDN_ORIGIN)
 const preloaded = document.querySelector<HTMLLinkElement>('link[rel="preload"][as="fetch"]')?.href
 const first = new URL(fromMirror ? MODEL_MIRROR : MODEL_ORIGIN, location.href).href
 if (preloaded !== first) console.warn(`index.html preloads ${preloaded} but the model loads ${first}`)
+/**
+ * Only the document comes from the mirror. three.js loads the textures it names as plain
+ * `Image`s with no CORS mode, so mirror textures would taint WebGL; they resolve against the
+ * origin's `/model/` instead (1.8 MB beside the 3.6 MB document). Fetched here rather than by the
+ * loader so a stall aborts the request instead of abandoning it. Default credentials match the
+ * `crossorigin=anonymous` preload, so the preloaded response is reused.
+ */
+async function mirrorModel() {
+  const stop = new AbortController()
+  let timer = setTimeout(() => stop.abort(), STALL_MS)
+  try {
+    const response = await fetch(MODEL_MIRROR, { signal: stop.signal })
+    if (!response.ok || !response.body) throw new Error(`Model mirror answered ${response.status}`)
+    const reader = response.body.getReader()
+    const chunks: Uint8Array[] = []
+    let size = 0
+    while (true) {
+      clearTimeout(timer)
+      timer = setTimeout(() => stop.abort(), STALL_MS)
+      const { value, done } = await reader.read()
+      if (done) break
+      chunks.push(value)
+      size += value.length
+    }
+    const buffer = new Uint8Array(size)
+    let offset = 0
+    for (const chunk of chunks) {
+      buffer.set(chunk, offset)
+      offset += chunk.length
+    }
+    return await new Promise<THREE.Group>((resolve, reject) => {
+      new USDLoader().parse(buffer.buffer, '/model/', resolve, reject)
+    })
+  } finally {
+    clearTimeout(timer)
+  }
+}
 const modelLoad = (async () => {
   if (fromMirror) {
     try {
-      // A stall, not a total, time limit: a slow but moving download is still the fastest copy.
-      return await new Promise<Awaited<ReturnType<USDLoader['loadAsync']>>>((resolve, reject) => {
-        let timer = setTimeout(() => reject(new Error('Model mirror stalled')), STALL_MS)
-        new USDLoader()
-          .loadAsync(MODEL_MIRROR, () => {
-            clearTimeout(timer)
-            timer = setTimeout(() => reject(new Error('Model mirror stalled')), STALL_MS)
-          })
-          .then(resolve, reject)
-          .finally(() => clearTimeout(timer))
-      })
+      return await mirrorModel()
     } catch {
       // The origin copy stays the fallback for a miss, an outage or a stall.
     }

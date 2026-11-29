@@ -7,7 +7,7 @@ import { cdnMirror } from './cdn.ts'
 import { allInstalled, changes, getRelease, seededApps } from './database.ts'
 import { development, removeDevelopment } from './development.ts'
 import { install, restore, retry, uninstall } from './lifecycle.ts'
-import { preinstalledApps } from './preinstalled.ts'
+import { bundledIndex, settledIndex } from './preinstalled.ts'
 import { boundedFetch } from './releases.ts'
 
 let catalog: Catalog = { apps: {} }
@@ -79,7 +79,10 @@ function valid(value: unknown): value is Catalog {
 async function sync() {
   const installed = await allInstalled()
   const seeded = await seededApps()
-  const bundled = await preinstalledApps()
+  // Never waits on the bundled index: sync runs on every progress tick and must not hold the
+  // Store's first paint. Rows relabel when it lands (startCatalog), and installs it missed are
+  // marked then (preinstalled.ts).
+  const bundled = settledIndex() ?? new Map()
   const system = (id: string, current?: { source?: string }) =>
     (!current || (current.source ?? location.origin) === location.origin) && (seeded.has(id) || bundled.has(id))
   const local: StoreRow[] = []
@@ -260,7 +263,7 @@ export const store: Store = {
         fallbackBase: base.fallback,
         trustedMirror: base.fallback !== undefined,
         // A Store GET of a bundled app is the same system row as a first-open install.
-        system: (await preinstalledApps()).has(id),
+        system: !!settledIndex()?.has(id),
         progress: (value) => {
           progress.set(id, value)
           void sync()
@@ -283,5 +286,6 @@ export function startCatalog() {
     void sync().catch(() => {})
   })
   void store.refresh()
+  void bundledIndex().then((index) => index && sync().catch(() => {}))
   // Catalog refresh is explicit at the MVP gate; no background update discovery.
 }

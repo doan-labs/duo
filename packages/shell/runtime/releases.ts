@@ -19,9 +19,11 @@ export async function boundedFetch(
   bound: number,
   progress?: (bytes: number) => void
 ): Promise<Uint8Array<ArrayBuffer>> {
-  // A stall limit, not a total one: a hung mirror hands over to the origin quickly, while a slow
-  // but moving download of a large release still finishes.
+  // A stall limit hands a hung mirror over to the origin quickly, while a slow but moving download
+  // of a large release still finishes. The total budget (30 s plus 16 KiB/s of the declared size)
+  // stops a host that trickles a byte every few seconds from holding the app's install lock forever.
   const stop = new AbortController()
+  const budget = setTimeout(() => stop.abort(new Error('Download too slow')), 30000 + (bound / 16384) * 1000)
   let timer: ReturnType<typeof setTimeout> | undefined
   const alive = () => {
     clearTimeout(timer)
@@ -53,6 +55,7 @@ export async function boundedFetch(
     }
   } finally {
     clearTimeout(timer)
+    clearTimeout(budget)
   }
   const data = new Uint8Array(bytes)
   let offset = 0

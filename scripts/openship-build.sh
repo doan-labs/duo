@@ -11,6 +11,8 @@ apt-get install -y -qq python3 python3-venv git imagemagick >/dev/null
 # instead of taking a new build time (scripts/build-app.ts, publishedRelease). The build fails if
 # the live site cannot be checked; set DUO_PUBLISHED_ORIGIN to an empty value to deploy without reuse.
 export DUO_PUBLISHED_ORIGIN="${DUO_PUBLISHED_ORIGIN-https://duo.doan-labs.com}"
+# A deploy that uploaded but never published leaves its release.json only on the mirror.
+export DUO_PUBLISHED_MIRROR="${DUO_PUBLISHED_MIRROR-https://cdn.duo.doan-labs.com}"
 cdn_account="${CLOUDFLARE_ACCOUNT_ID:-}"
 cdn_token="${CLOUDFLARE_API_TOKEN:-}"
 unset CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN

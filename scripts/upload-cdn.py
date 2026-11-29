@@ -33,8 +33,8 @@ REVALIDATED = "public, max-age=86400"
 # Release folders are named version+hash and builder files carry a hash of their bytes, so a key
 # under these prefixes can only ever hold one body.
 IMMUTABLE_PREFIXES = ("catalog/apps/", "preinstalled/apps/", "builder/")
-# v2 names one model and texture set. A cached model can meet newer textures for up to a day,
-# so a change to either bumps it here, in packages/shell/main.ts and in packages/shell/index.html.
+# v2 names one model and texture set. A day-cached mirror model can meet the origin's newer
+# textures, so a change to either bumps it here, in packages/shell/main.ts and in index.html.
 MODEL = "model/v2/iPhone_Duo_Render.usdc"
 TYPES = {
     ".avif": "image/avif",
@@ -54,11 +54,10 @@ def items():
             for path in base.rglob("*"):
                 if path.is_file():
                     yield path, path.relative_to(CLIENT).as_posix()
-    model = CLIENT / "model"
+    # Only the model document: the shell loads its textures from the origin (packages/shell/main.ts).
+    model = CLIENT / "model/iPhone_Duo_Render.usdc"
     if model.exists():
-        for path in model.rglob("*"):
-            if path.is_file():
-                yield path, f"model/v2/{path.relative_to(model).as_posix()}"
+        yield model, MODEL
     for prefix in ["blog", "builder"]:
         base = CLIENT / prefix
         if base.exists():
@@ -200,9 +199,13 @@ def main():
         # Same bytes: re-sending them is safe even under an immutable key, so the headers decide.
         (unchanged if stored == etag else uploads).append(item)
 
+    def normal(value):
+        return " ".join((value or "").lower().replace(" ", "").split(","))
+
     def current(item):
         key, _, content_type, _ = item
-        return stored_headers(key) == (cache_control(key), content_type)
+        stored = stored_headers(key)
+        return [normal(v) for v in stored] == [normal(cache_control(key)), normal(content_type)]
 
     # Every unchanged object's stored Cache-Control and Content-Type are checked (a HEAD each),
     # so headers set by an earlier upload are corrected once and then left alone.
@@ -214,18 +217,14 @@ def main():
         retried(lambda: r2.put(key, data, content_type, encoding))
         return len(data)
 
-    # The model names its textures by relative path, so it goes up only after they all have:
-    # a reader never gets a body pointing at textures the mirror does not hold yet.
-    waves = [[u for u in uploads if u[0] != MODEL], [u for u in uploads if u[0] == MODEL]]
     done = 0
     bytes_sent = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-        for wave in waves:
-            for size in pool.map(put, wave):
-                done += 1
-                bytes_sent += size
-                if done % 50 == 0:
-                    print(f"cdn: {done}/{len(uploads)} objects")
+        for size in pool.map(put, uploads):
+            done += 1
+            bytes_sent += size
+            if done % 50 == 0:
+                print(f"cdn: {done}/{len(uploads)} objects")
     print(f"cdn: uploaded {done} changed objects ({bytes_sent} bytes); {len(seen) - done - len(conflicts)} unchanged")
     if conflicts:
         # Readers still get these from the origin after a failed hash check, one wasted request each.

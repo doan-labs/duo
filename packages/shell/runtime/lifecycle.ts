@@ -127,14 +127,18 @@ export async function migrateNotes(id: string) {
  * that arrived through the Store or matched the bundled release without being seeded.
  */
 export async function markSeeded(id: string) {
-  await appLock(id, () =>
+  const wrote = await appLock(id, () =>
     transaction(['installed', 'marks'], 'readwrite', async (tx) => {
       const app = await read<Installed>(tx, 'installed', id)
-      if (!app || app.state === 'removing' || (app.source ?? location.origin) !== location.origin) return
+      if (!app || app.state === 'removing' || (app.source ?? location.origin) !== location.origin) return false
       const mark = (await read<{ seeded?: boolean }>(tx, 'marks', id)) ?? {}
-      if (!mark.seeded) await put(tx, 'marks', id, { ...mark, seeded: true })
+      if (mark.seeded) return false
+      await put(tx, 'marks', id, { ...mark, seeded: true })
+      return true
     })
   )
+  // The Store and Settings re-read system rows on a change; a healed mark must reach them.
+  if (wrote) broadcast({ id })
 }
 export async function install(
   id: string,
