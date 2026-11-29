@@ -58,7 +58,7 @@ from installed data, even for the same id. Host authorization never derives from
 app-supplied namespace. Every persistent write checks current installed generation/state
 inside its transaction; acknowledgments mean transaction completion. Uninstall revokes
 views and clears app data, artifacts, snapshots and recovery copies after leases clear.
-Non-data markers prevent legacy reimport and stale authority after reinstall.
+Non-data markers prevent legacy reimport and stale authority after reinstall. Legacy data migration runs only for an install whose provenance is the shell origin; an external developer-catalog release using a bundled app's id never receives that private legacy data.
 
 Locks serialize lifecycle work; leases coordinate tabs; BroadcastChannel is only an
 invalidation signal. Request/storage quotas, rate limits and retries are specified in

@@ -92,7 +92,7 @@ export async function migrateNotes(id: string) {
     if (key.startsWith(prefix)) legacy.push([key, localStorage.getItem(key)!])
   }
   const installed = await getInstalled(id)
-  if (!installed) return
+  if (!installed || (installed.source ?? location.origin) !== location.origin) return
   const imported = await transaction(['installed', 'appdata', 'meta', 'legacy', 'marks'], 'readwrite', async (tx) => {
     await authority(tx, id, installed.generation, true)
     const mark = (await read<{ seeded?: true; migrated?: true }>(tx, 'marks', id)) ?? {}
