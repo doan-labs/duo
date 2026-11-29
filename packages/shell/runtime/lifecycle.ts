@@ -150,7 +150,7 @@ export async function install(
     if (options.seeded && old && old.current !== next) {
       const current = await getRelease(old.current)
       // A stale tab must not turn its older bundled catalog into a downgrade.
-      if (current && current.release.build.at >= bundle.release.build.at) return
+      if (current && Date.parse(current.release.build.at) >= Date.parse(bundle.release.build.at)) return
     }
     await transaction(['installed', 'releases', 'marks'], 'readwrite', async (tx) => {
       const current = await read<Installed>(tx, 'installed', id)

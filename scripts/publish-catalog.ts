@@ -186,7 +186,7 @@ export function compareReleases(a: Release, b: Release) {
     y.major - x.major ||
     y.minor - x.minor ||
     y.patch - x.patch ||
-    b.build.at.localeCompare(a.build.at) ||
+    Date.parse(b.build.at) - Date.parse(a.build.at) ||
     b.build.hash.localeCompare(a.build.hash)
   )
 }
