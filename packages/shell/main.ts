@@ -186,12 +186,14 @@ async function mirrorModel() {
       if (pinnedUrl === REFUSED && !refused++) firstRefused = url
       return pinnedUrl
     })
-    const model = await new Promise<THREE.Group>((resolve, reject) => {
-      new USDLoader(pinned).parse(buffer.buffer, '/model/', resolve, reject)
-    })
-    // One line per parse, and loud: a refused material renders untextured.
-    if (refused) console.warn(`Refused ${refused} model textures outside /model/, first ${firstRefused}`)
-    return model
+    try {
+      return await new Promise<THREE.Group>((resolve, reject) => {
+        new USDLoader(pinned).parse(buffer.buffer, '/model/', resolve, reject)
+      })
+    } finally {
+      // One line per parse, whatever its outcome, and loud: a refused material renders untextured.
+      if (refused) console.warn(`Refused ${refused} model textures outside /model/, first ${firstRefused}`)
+    }
   } finally {
     clearTimeout(timer)
     clearTimeout(budget)
