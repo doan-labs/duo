@@ -1,6 +1,7 @@
 import { supports } from '../../sdk/compat.ts'
 import { PlatformError } from '../../sdk/guards.ts'
-import type { Catalog, CatalogRelease } from '../../sdk/manifest.ts'
+import type { CatalogRelease } from '../../sdk/manifest.ts'
+import { validCatalog } from './catalog-shape.ts'
 import { cdnMirror } from './cdn.ts'
 import { getInstalled } from './database.ts'
 import { install, markSeeded } from './lifecycle.ts'
@@ -8,7 +9,8 @@ import { install, markSeeded } from './lifecycle.ts'
 type Bundled = { base: string; fallbackBase?: string; release: CatalogRelease }
 
 let loading: Promise<Map<string, Bundled>> | undefined
-// When the last index fetch failed; bundledIndex answers "unreachable" for 30 s after it.
+// When the last index fetch failed; bundledIndex answers "unreachable" for INDEX_COOLDOWN after it.
+export const INDEX_COOLDOWN = 30000
 let failedAt = 0
 let settled: Map<string, Bundled> | undefined
 // Bundled releases this tab already found older than the install. Without it a stale tab, or a
@@ -30,7 +32,9 @@ export function loadPreinstalled() {
     // Bounded: boot awaits this, and a stalled response must not hold the grid.
     const response = await fetch('/preinstalled/index.json', { signal: AbortSignal.timeout(10000) })
     if (!response.ok) throw new Error('Preinstalled catalog unavailable')
-    const catalog: Catalog = await response.json()
+    const catalog: unknown = await response.json()
+    // Loud once, rather than a map build that throws on a malformed row and leaves the bundle unknown.
+    if (!validCatalog(catalog)) throw new Error('Preinstalled catalog is malformed')
     const bundled = new Map<string, Bundled>()
     for (const [id, app] of Object.entries(catalog.apps)) {
       const release = app.releases.find((r) => supports(r.sdk))
@@ -62,7 +66,7 @@ export function settledIndex() {
 
 /** The index, or undefined while it is unreachable (a recent failure answers without a request). */
 export async function bundledIndex() {
-  if (!loading && Date.now() - failedAt < 30000) return undefined
+  if (!loading && Date.now() - failedAt < INDEX_COOLDOWN) return undefined
   return loadPreinstalled().catch(() => undefined)
 }
 

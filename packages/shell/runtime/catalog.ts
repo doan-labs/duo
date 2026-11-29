@@ -3,6 +3,7 @@ import { type Catalog, networkOrigin, record, releaseId } from '../../sdk/manife
 import { PERMISSIONS } from '../../sdk/permissions.ts'
 import { PREVIEW_FEATURES } from '../../sdk/preview-features.ts'
 import type { Store, StoreRow, StoreState } from '../../sdk/store.ts'
+import { validCatalog as valid } from './catalog-shape.ts'
 import { cdnMirror } from './cdn.ts'
 import { allInstalled, changes, getInstalled, getRelease, seededApps } from './database.ts'
 import { development, removeDevelopment } from './development.ts'
@@ -48,33 +49,6 @@ function localIcon(id: string, release: string, blob: Blob | undefined) {
 }
 const emit = () => {
   for (const cb of listeners) cb()
-}
-function valid(value: unknown): value is Catalog {
-  return (
-    record(value) &&
-    record(value.apps) &&
-    Object.entries(value.apps).every(
-      ([id, row]) =>
-        /^[a-z0-9.-]{1,64}$/.test(id) &&
-        record(row) &&
-        typeof row.name === 'string' &&
-        typeof row.author === 'string' &&
-        ['official', 'community'].includes(String(row.lane)) &&
-        Array.isArray(row.releases) &&
-        row.releases.every(
-          (r) =>
-            record(r) &&
-            typeof r.release === 'string' &&
-            /^[\dA-Za-z.-]+\+[a-f\d]{8}$/.test(r.release) &&
-            typeof r.sdk === 'string' &&
-            typeof r.sha256 === 'string' &&
-            /^[a-f\d]{64}$/.test(r.sha256) &&
-            typeof r.bytes === 'number' &&
-            r.bytes > 0 &&
-            (r.icon === undefined || (typeof r.icon === 'string' && /^icon-[a-z0-9-]+\.(?:png|webp)$/.test(r.icon)))
-        )
-    )
-  )
 }
 async function sync() {
   const installed = await allInstalled()

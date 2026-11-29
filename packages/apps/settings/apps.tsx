@@ -131,7 +131,7 @@ function Detail({ id, os, store }: { id: string; os: Os; store: Store }) {
           </button>
         )}
       </Section>
-      {/* A preinstalled app reinstalls itself at the next start, so nothing offers to remove it. */}
+      {/* A bundled app is a system row (decisions 116 and 118), so nothing offers to remove it. */}
       {row.preinstalled ? null : confirming ? (
         <>
           <Section>

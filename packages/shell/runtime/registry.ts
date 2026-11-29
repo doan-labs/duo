@@ -6,7 +6,7 @@ import { startCatalog } from './catalog.ts'
 import { allInstalled, changes, getInstalled, getRelease, listenDatabase } from './database.ts'
 import { development, loadDevelopment } from './development.ts'
 import { reconcile, startLifecycle } from './lifecycle.ts'
-import { bundledIndex, indexLoaded, seedPreinstalled, settledIndex } from './preinstalled.ts'
+import { bundledIndex, INDEX_COOLDOWN, indexLoaded, seedPreinstalled, settledIndex } from './preinstalled.ts'
 import { startWidgets } from './widgets.tsx'
 
 let revision = 0
@@ -97,12 +97,16 @@ export function bootRegistry() {
         void refreshRegistry().catch(() => {})
       })
       // Pruning waits for the index, so a failed boot fetch is retried past the cooldown a few
-      // times rather than leaving stale tiles until some app open fetches it again.
+      // times, and again whenever the connection returns, rather than leaving stale tiles until
+      // some app open fetches it.
       const settle = (left: number) =>
         void bundledIndex().then((index) => {
-          if (!index && left > 0) setTimeout(() => settle(left - 1), 31000)
+          if (!index && left > 0) setTimeout(() => settle(left - 1), INDEX_COOLDOWN + 1000)
         })
-      settle(4)
+      settle(2)
+      addEventListener('online', () => {
+        if (!settledIndex()) settle(0)
+      })
     }
     const dev = new URLSearchParams(location.search).get('dev')
     if (dev) {
