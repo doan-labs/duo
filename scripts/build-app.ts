@@ -133,12 +133,16 @@ export async function buildApp(
   const digest = createHash('sha256')
   for (const [, data] of [...files].sort(([a], [b]) => a.localeCompare(b))) digest.update(data)
   const commit = Bun.spawnSync(['git', 'rev-parse', 'HEAD'], { cwd: folder }).stdout.toString().trim() || 'local'
+  const committedAt = /^[a-f\d]{40}$/.test(commit)
+    ? Bun.spawnSync(['git', 'show', '-s', '--format=%cI', commit], { cwd: folder }).stdout.toString().trim()
+    : ''
   const release: Release = {
     manifest,
     build: {
       sdk: sdk.version,
       kit: kit.version,
-      at: new Date().toISOString(),
+      // Immutable release metadata must be reproducible; use the source commit time rather than the build minute.
+      at: committedAt || new Date(0).toISOString(),
       commit,
       hash: digest.digest('hex').slice(0, 8)
     },

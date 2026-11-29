@@ -56,7 +56,10 @@ export async function download(
 ): Promise<StoredRelease> {
   const url = new URL(base, location.href)
   if (!url.pathname.endsWith('/')) url.pathname += '/'
-  const metadata = await boundedFetch(new URL('release.json', url).href, 64 * 1024)
+  // The catalog hash makes metadata content-addressed even inside an otherwise immutable release URL.
+  const metadataUrl = new URL('release.json', url)
+  if (listed) metadataUrl.searchParams.set('sha256', listed.sha256)
+  const metadata = await boundedFetch(metadataUrl.href, 64 * 1024)
   if (listed && (await digest(metadata)) !== listed.sha256) throw new Error('Release metadata hash mismatch')
   const parsed: unknown = JSON.parse(new TextDecoder().decode(metadata))
   if (!releaseValid(parsed, dev) || !supports(parsed.build.sdk, dev)) throw new Error(REQUIRES_PLATFORM)
