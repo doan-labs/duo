@@ -1005,7 +1005,8 @@ GET pressed
   5. fetch each icon, same bounds and hashes
   6. under the lock, one transaction: stale (E_STALE) if the row is removing or now has
      another source, or if its generation, current or candidate changed since step 1,
-     unless it already holds ReleaseId
+     unless it already holds ReleaseId; with no row then or now, stale if marks[id].generation
+     moved (an install and removal happened in between)
                       releases.put(ReleaseId)
                       installed.put({ state:'ready', current, generation: 1, attempts: 0 })
                       marks untouched, except a same-origin install of a bundled id,
