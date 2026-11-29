@@ -11,7 +11,8 @@ export const REFUSED = 'data:,'
  * ImageLoader, which calls `manager.resolveURL` first.
  */
 export function pinnedTexture(url: string, origin: string) {
-  if (url.startsWith('blob:')) return url
+  // Embedded bytes make no request, whichever form the loader gives them.
+  if (url.startsWith('blob:') || url.startsWith('data:')) return url
   try {
     const resolved = new URL(url, origin)
     if (resolved.origin === origin && resolved.pathname.startsWith('/model/')) return url

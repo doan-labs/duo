@@ -96,7 +96,13 @@ export function bootRegistry() {
       indexLoaded.addEventListener('load', () => {
         void refreshRegistry().catch(() => {})
       })
-      void bundledIndex()
+      // Pruning waits for the index, so a failed boot fetch is retried past the cooldown a few
+      // times rather than leaving stale tiles until some app open fetches it again.
+      const settle = (left: number) =>
+        void bundledIndex().then((index) => {
+          if (!index && left > 0) setTimeout(() => settle(left - 1), 31000)
+        })
+      settle(4)
     }
     const dev = new URLSearchParams(location.search).get('dev')
     if (dev) {
