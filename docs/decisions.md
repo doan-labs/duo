@@ -2189,8 +2189,8 @@ which preloads whichever of the two URLs `main.ts` loads first. A failed mirror 
 shell document falls back to the origin path. Release downloads also carry a total budget
 (30 seconds plus 16 KiB/s of the declared size). The download runs outside the app lock, since
 a bundled update now starts on launch and a reopen must not wait behind it; the commit takes the
-lock and is stale unless the install still has the generation, current and candidate it was
-decided against (or already holds the release). Contract section 4.4 is amended to match. The upload retries transient and rate-limit errors, and a
+lock and is stale unless the install still has the source, generation, current and candidate it
+was decided against (a row of the same source that already holds the release is accepted). Contract section 4.4 is amended to match. The upload retries transient and rate-limit errors, and a
 failed upload warns without failing the deploy, since every reader has the origin fallback;
 until the next deploy each reader then spends one failed mirror request per file before it.
 A deploy that uploads but never publishes leaves new release metadata only on the mirror, so

@@ -25,7 +25,7 @@ async function capped(response: Response, size: number, progress: () => void) {
     if (done) return filled === size ? bytes : undefined
     progress()
     if (filled + value.length > size) {
-      void reader.cancel()
+      void reader.cancel().catch(() => {})
       return undefined
     }
     bytes.set(value, filled)

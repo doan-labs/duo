@@ -142,6 +142,8 @@ export async function markSeeded(id: string) {
   if (outcome === 'wrote') broadcast({ id })
   return outcome !== 'none'
 }
+// The Store shows an install error on its row as written.
+const CHANGED = 'This app changed while it downloaded. Try again.'
 export async function install(
   id: string,
   base: string,
@@ -204,7 +206,7 @@ export async function install(
       const current = await read<Installed>(tx, 'installed', id)
       // A row another catalog installed meanwhile is never adopted, even holding the same release.
       if (current?.state === 'removing' || (current && (current.source ?? location.origin) !== source))
-        throw new PlatformError('E_STALE')
+        throw new PlatformError('E_STALE', CHANGED)
       // A concurrent install that already holds this release leaves nothing to undo; any other
       // change since the decision (a removal, an activation, another staged release) makes it stale.
       const holds = !!current && [current.current, current.candidate].includes(next)
@@ -214,7 +216,7 @@ export async function install(
           current?.current !== old?.current ||
           current?.candidate !== old?.candidate)
       )
-        throw new PlatformError('E_STALE')
+        throw new PlatformError('E_STALE', CHANGED)
       const collision = await read<StoredRelease>(tx, 'releases', next)
       if (collision && collision.release.manifest.id !== id)
         throw new PlatformError('E_STORAGE', 'Release identity collision')
