@@ -2195,7 +2195,7 @@ shell document falls back to the origin path. Release downloads also carry a tot
 a bundled update now starts on launch and a reopen must not wait behind it; the commit takes the
 lock and is stale unless the install still has the source, generation, current and candidate it
 was decided against (a row of the same source that already holds the release is accepted).
-With no row at either point, the mark's generation (bumped by every install, kept by removal)
+With no row at either point, the mark's generation (written by every install and removal, and kept after it)
 must not have moved, so a download that began before an install and a removal never brings
 the removed app back. Contract section 4.4 is amended to match. The upload retries transient and rate-limit errors, and a
 failed upload warns without failing the deploy, since every reader has the origin fallback;

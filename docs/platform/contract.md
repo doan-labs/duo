@@ -898,7 +898,7 @@ Accepted with change (R4): **IndexedDB is the only authority.** Database
 | `legacy` | `id` | the snapshot of shell `localStorage` keys a migration imported |
 | `widgets` | `[ns, size]` | `WidgetSnapshot & { updatedAt: number; epoch: number }` |
 | `leases` | `[id, tabId]` | `{ views: number; heartbeat: number }` |
-| `marks` | `id` | `{ seeded?: true; migrated?: true; generation?: number }`, non-data markers that survive uninstall; `generation` is the last install or activation generation, read by the install commit (section 4.4) |
+| `marks` | `id` | `{ seeded?: true; migrated?: true; generation?: number }`, non-data markers that survive uninstall; `generation` is the row generation last written by an install or a removal, carried into the next install and read by the install commit (sections 4.4 and 4.9) |
 
 ```ts
 export type Installed = {
@@ -1008,8 +1008,10 @@ GET pressed
      unless it already holds ReleaseId; with no row then or now, stale if marks[id].generation
      moved (an install and removal happened in between)
                       releases.put(ReleaseId)
-                      installed.put({ state:'ready', current, generation: 1, attempts: 0 })
-                      marks untouched, except a same-origin install of an id the loaded
+                      installed.put({ state:'ready', current, generation, attempts: 0 })
+                      where generation = (marks[id].generation ?? 0) + 1, written back to
+                      marks[id].generation, so a reinstall never reuses a removed one;
+                      other marks untouched, except a same-origin install of an id the loaded
                       bundled index lists, which writes marks[id].seeded here (decision 118);
                       while the index is unknown, the healing pass marks it once it loads
      await complete                                              ← the commit point
@@ -1112,11 +1114,12 @@ Under the lock:
 ```
 Remove App
   1. transaction: installed.state = 'removing'; generation++    ← boot resumes here if interrupted
+                  marks[id].generation = generation
      broadcast; every tab revokes its views (E_GONE) and deletes its lease
   2. wait for no fresh lease
   3. transaction: delete releases current/candidate/recovery/failedVersion,
                   appdata range, meta, checkpoints, recovery, legacy, widgets for ns;
-                  delete installed; marks untouched
+                  delete installed; marks kept (generation included)
      await complete
   4. localStorage cache, icon blob URLs, grid cell
 ```
