@@ -193,14 +193,19 @@ export async function session(id: string, arg?: string, force = false) {
   let opening = sessions.get(id)
   if (!opening) {
     opening = (async () => {
-      // Fails only for a first install; an installed app opens even when its update is unreachable.
-      if (!id.startsWith('dev:')) await ensurePreinstalled(id)
+      // A first install needs its bytes before launch. An installed bundled app opens what it has
+      // at once; its update downloads behind the session and stages as a candidate, which
+      // activates on a later launch like any staged update.
+      const bundled = !id.startsWith('dev:')
+      const installed = bundled && (await getInstalled(id))
+      if (bundled && !installed) await ensurePreinstalled(id)
       const app = await launchAttempt(id, force)
       const bundle = development.get(id)?.bundle ?? (await getRelease(app.current))
       if (!bundle || (!development.has(id) && bundle.release.manifest.id !== id)) {
         await lease(id, app.generation, 0)
         throw new PlatformError('E_STORAGE', 'Installed release missing')
       }
+      if (installed) void ensurePreinstalled(id).catch(() => {})
       return new Session(app, bundle)
     })()
     sessions.set(id, opening)

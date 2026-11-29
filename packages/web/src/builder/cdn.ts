@@ -12,7 +12,8 @@ export async function builderAsset(path: string, sha256: string) {
   const urls = globalThis.location?.hostname === 'duo.doan-labs.com' ? [`${MIRROR}${path}`, path] : [path]
   for (const url of urls) {
     try {
-      const response = await fetch(url, { credentials: 'omit' })
+      // Bounded so a hung mirror falls through to the origin instead of stalling the compiler.
+      const response = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(30000) })
       if (!response.ok) continue
       const bytes = new Uint8Array(await response.arrayBuffer())
       if ((await hex(bytes)) === sha256) return bytes

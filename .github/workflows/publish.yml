@@ -6,17 +6,17 @@ name: Publish catalog
 on:
   push:
     branches: [main]
-    paths: ['community-apps/**']
+    paths: ["community-apps/**"]
   workflow_dispatch:
     inputs:
       folder:
-        description: 'community-apps/<slug> to (re)publish; empty = every folder changed by the push'
+        description: "community-apps/<slug> to (re)publish; empty = every folder changed by the push"
         required: false
-        default: ''
+        default: ""
       delist:
-        description: 'Release to stop offering, as <id>@<version>+<hash>'
+        description: "Release to stop offering, as <id>@<version>+<hash>"
         required: false
-        default: ''
+        default: ""
 concurrency:
   group: publish-catalog
   cancel-in-progress: false
@@ -34,6 +34,9 @@ jobs:
         with:
           bun-version: 1.4.0
       - run: bun install --frozen-lockfile
+      # App builds derive the release's display icon with ImageMagick (scripts/display-icon.ts).
+      - name: Ensure ImageMagick
+        run: command -v magick >/dev/null || command -v convert >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick)
       - name: Validate and build the changed submissions
         run: |
           if [ -n "${{ inputs.folder }}" ]; then

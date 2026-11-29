@@ -12,11 +12,14 @@ jobs:
     timeout-minutes: 15
     env:
       # Bun's FTL optimizer miscompiles StyleX's media-query parser: oven-sh/bun#41609.
-      BUN_JSC_useFTLJIT: 'false'
+      BUN_JSC_useFTLJIT: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.0
       - run: bun install --frozen-lockfile
+      # App builds derive the release's display icon with ImageMagick (scripts/display-icon.ts).
+      - name: Ensure ImageMagick
+        run: command -v magick >/dev/null || command -v convert >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick)
       - run: bun scripts/check-platform.ts

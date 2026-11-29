@@ -6,7 +6,7 @@ import { startCatalog } from './catalog.ts'
 import { allInstalled, changes, getInstalled, getRelease, listenDatabase } from './database.ts'
 import { development, loadDevelopment } from './development.ts'
 import { reconcile, startLifecycle } from './lifecycle.ts'
-import { preinstalledApps, seedPreinstalled } from './preinstalled.ts'
+import { loadPreinstalled, preinstalledApps, seedPreinstalled } from './preinstalled.ts'
 import { startWidgets } from './widgets.tsx'
 
 let revision = 0
@@ -36,10 +36,13 @@ export function refreshRegistry() {
         if (app && app.state !== 'removing') installed.push(app)
       }
       const current = new Set(installed.map((a) => a.id))
-      const bundled = await preinstalledApps()
-      for (const list of [APPS, LEFT, RIGHT])
-        for (let i = list.length - 1; i >= 0; i--)
-          if (list[i]!.id && !current.has(list[i]!.id!) && !bundled.has(list[i]!.id!)) list.splice(i, 1)
+      // An unreachable bundled index says nothing about which tiles are bundled, and a pruned
+      // tile has no way back, so nothing is pruned until the index loads.
+      const bundled = await loadPreinstalled().catch(() => undefined)
+      if (bundled)
+        for (const list of [APPS, LEFT, RIGHT])
+          for (let i = list.length - 1; i >= 0; i--)
+            if (list[i]!.id && !current.has(list[i]!.id!) && !bundled.has(list[i]!.id!)) list.splice(i, 1)
       for (const [id, icon] of icons)
         if (!current.has(id)) {
           URL.revokeObjectURL(icon.url)

@@ -121,6 +121,21 @@ export async function migrateNotes(id: string) {
   })
   for (const [key, value] of saved) if (localStorage.getItem(key) === value) localStorage.removeItem(key)
 }
+/**
+ * Records that a same-origin install is a bundled app, so its system-row status (no Remove)
+ * survives an unreachable bundled index. Seeding writes the same mark; this covers releases
+ * that arrived through the Store or matched the bundled release without being seeded.
+ */
+export async function markSeeded(id: string) {
+  await appLock(id, () =>
+    transaction(['installed', 'marks'], 'readwrite', async (tx) => {
+      const app = await read<Installed>(tx, 'installed', id)
+      if (!app || app.state === 'removing' || (app.source ?? location.origin) !== location.origin) return
+      const mark = (await read<{ seeded?: boolean }>(tx, 'marks', id)) ?? {}
+      if (!mark.seeded) await put(tx, 'marks', id, { ...mark, seeded: true })
+    })
+  )
+}
 export async function install(
   id: string,
   base: string,
@@ -139,11 +154,18 @@ export async function install(
     const seeded = await transaction(['marks'], 'readonly', (tx) => read<{ seeded?: boolean }>(tx, 'marks', id))
     // A rebuilt bundle is a new release id, so a changed preinstalled app re-seeds as a candidate.
     if (options.seeded && seeded?.seeded && (!listed || old?.current === listed.release)) return
-    // A stale tab must not turn its older bundled catalog into a downgrade. Decided from the
-    // metadata alone, so an older bundled release never costs its payload.
-    const installedRelease = options.seeded && old ? (await getRelease(old.current))?.release : undefined
-    const accept = installedRelease
-      ? (release: Release) => releaseId(release) === old!.current || laterBuild(release, installedRelease)
+    // A stale tab must not turn its older bundled catalog into a downgrade of the running
+    // release or of a newer staged candidate. Decided from the metadata alone, so an older
+    // bundled release never costs its payload.
+    const held: Release[] = []
+    if (options.seeded && old)
+      for (const kept of new Set([old.current, old.candidate]))
+        if (kept) {
+          const stored = await getRelease(kept)
+          if (stored) held.push(stored.release)
+        }
+    const accept = held.length
+      ? (release: Release) => releaseId(release) === old!.current || held.every((kept) => laterBuild(release, kept))
       : undefined
     let bundle: StoredRelease
     try {

@@ -11,6 +11,28 @@ const root = resolve(import.meta.dir, '..')
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex')
 const base64Hash = (data: string) => createHash('sha256').update(data).digest('base64')
 
+/**
+ * A build without Git history has no reproducible time, so the same bytes would get a new
+ * release.json on every deploy under an immutable URL. When the deploy names the origin its
+ * previous build is served from (DUO_PUBLISHED_ORIGIN), an identical published release keeps
+ * its metadata verbatim; only genuinely new bytes take a new time.
+ */
+async function publishedRelease(release: Release) {
+  const origin = process.env.DUO_PUBLISHED_ORIGIN
+  if (!origin) return undefined
+  const url = `${origin}/preinstalled/apps/${release.manifest.id}/${encodeURIComponent(releaseId(release))}/release.json`
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(15000) })
+    if (!response.ok) return undefined
+    const text = await response.text()
+    const live: Release = JSON.parse(text)
+    const timeless = (r: Release) => JSON.stringify({ ...r, build: { ...r.build, at: '', commit: '' } })
+    return timeless(live) === timeless(release) ? { text, release: live } : undefined
+  } catch {
+    return undefined
+  }
+}
+
 const htmlAttribute = (value: string) =>
   value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')
 
@@ -138,7 +160,8 @@ export async function buildApp(
       kit: kit.version,
       // Immutable release metadata must be reproducible, so the time is the source commit's, normalised to UTC
       // so string and Date comparisons agree. Without history, SOURCE_DATE_EPOCH keeps it reproducible; failing
-      // that, the build minute. Never a fixed epoch: installs order same-version bundled releases by this time.
+      // that, the build time (and publishedRelease below). Never a fixed epoch: installs order same-version
+      // bundled releases by this time.
       at: new Date(
         committedAt || (Number.isSafeInteger(sourceEpoch) && sourceEpoch > 0 ? sourceEpoch * 1000 : Date.now())
       ).toISOString(),
@@ -147,6 +170,8 @@ export async function buildApp(
     },
     files: [...files].map(([path, data]) => ({ path, bytes: data.length, sha256: hash(data) }))
   }
+  const published = commit === 'local' ? await publishedRelease(release) : undefined
+  if (published) release.build = published.release.build
   const output = resolve(options.output ?? join(root, 'dist/cdn'))
   const target = join(output, 'apps', manifest.id, releaseId(release))
   if (await Bun.file(join(target, 'release.json')).exists())
@@ -155,7 +180,7 @@ export async function buildApp(
   await mkdir(temp, { recursive: true })
   try {
     for (const [path, data] of files) await Bun.write(join(temp, path), data)
-    await Bun.write(join(temp, 'release.json'), JSON.stringify(release, null, 2))
+    await Bun.write(join(temp, 'release.json'), published?.text ?? JSON.stringify(release, null, 2))
     await Bun.write(join(temp, 'manifest.json'), JSON.stringify(manifest, null, 2))
     await rename(temp, target)
   } catch (e) {

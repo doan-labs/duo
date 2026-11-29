@@ -52,17 +52,25 @@ export class Declined extends Error {}
 
 /**
  * Whether `next` is a later build of the same app than `current`: version first, then build time.
- * Builds stamped with no real time (the epoch, from history-less builds) cannot prove they are
- * older, so between same-version builds an unknown time counts as an update rather than a freeze.
+ * Installed builds stamped with no real time (the epoch, from history-less builds) cannot prove
+ * they are newer, so they yield to any same-version build rather than freeze updates.
  */
 export function laterBuild(next: Release, current: Release) {
   const a = semver(next.manifest.version)
   const b = semver(current.manifest.version)
-  const order = a && b ? a.major - b.major || a.minor - b.minor || a.patch - b.patch : 0
+  // A prerelease precedes its stable version (semver 11.3); prerelease-to-prerelease falls to time.
+  const stable = (v: typeof a) => (v && v.prerelease.length === 0 ? 1 : 0)
+  const order = a && b ? a.major - b.major || a.minor - b.minor || a.patch - b.patch || stable(a) - stable(b) : 0
   if (order) return order > 0
   const x = Date.parse(next.build.at)
   const y = Date.parse(current.build.at)
-  return !(x > 0 && y > 0) || x > y
+  // An installed build with no real time is replaced by anything; an untimed candidate never
+  // replaces a timed install, so a stale tab cannot push a legacy build back over a new one.
+  if (!(y > 0)) return true
+  if (!(x > 0)) return false
+  // Equal times (one commit, rebuilt against a newer kit) break on the build hash, as the
+  // catalog's own ordering does, so every tab settles on the same release.
+  return x > y || (x === y && next.build.hash > current.build.hash)
 }
 
 export async function download(

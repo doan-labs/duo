@@ -2090,22 +2090,40 @@ but immutable release history is not rewritten to provide them.
 2026-11-30, accepted. The first production deploy of decisions 115-117 built without Git
 history, so every bundled release carried `build.at` 1970-01-01 and commit `HEAD`, and the
 downgrade guard of decision 116 (`>=` on that time) froze every bundled app at whatever the
-reader first installed. Three rules replace it. A build with no reachable commit records
-`commit: 'local'` and takes `SOURCE_DATE_EPOCH`, else the build minute, never a fixed epoch;
-every `build.at` is written as UTC so text and parsed comparisons agree. The guard compares
-semantic version first and build time second, and a build with no real time (the legacy
-epoch releases) cannot prove it is older, so it counts as an update. The guard runs on the
-release metadata before the payload is fetched, and a tab remembers what it declined, so a
-stale tab or a reader on a newer Store release does not re-download the bundled app on
-every open. History-less builds give up decision 116's byte-reproducibility of
-`release.json`; the metadata hash in its query string still keeps caches honest.
+reader first installed. These rules replace it.
 
-Opening a bundled app that is already installed no longer depends on its update: a failed
-bundled fetch (offline, mirror and origin both unreachable) is swallowed and the installed
-release launches. Only a first install reports the failure. A failed fetch of
-`/preinstalled/index.json` is retried by the next caller instead of sticking for the tab.
+Build time. A build with no reachable commit records `commit: 'local'`, never a fixed epoch.
+Its time is `SOURCE_DATE_EPOCH` when set; otherwise, when the deploy names the origin its
+previous build is served from (`DUO_PUBLISHED_ORIGIN`, set by `scripts/openship-build.sh`),
+a release whose content matches the published one keeps that `release.json` verbatim, and
+only new bytes take the build time. Every `build.at` is written as UTC so text and parsed
+comparisons agree. The mirror upload never replaces the body of a content-named key; a
+changed body there is reported and the shell's hash check falls back to the origin.
 
-This refines decisions 116 and 117 and the cache rule of decision 115: only release folders
-and builder files, whose keys name their content, are immutable on the mirror. Blog media,
-the model and display thumbnails revalidate daily, and the builder verifies its compiler
-files against digests recorded at build time before using mirror bytes.
+Ordering. The guard compares semantic version first (a prerelease precedes its stable
+version), then build time, then build hash, so every tab settles on the same release. An
+installed build with no real time (the legacy epoch releases) yields to any same-version
+build, while an untimed candidate never replaces a timed install. The guard holds against
+both the running release and a staged candidate, runs on the release metadata before the
+payload is fetched, and a tab remembers what it declined against what was installed.
+
+Launch. A first install of a bundled app needs its bytes before launch. An installed one
+opens its current release at once; the bundled update downloads behind the session, stages
+as a candidate and activates on a later launch like any staged update. A failed update is
+logged and changes nothing, including on an integrity failure, whose bytes are never
+staged. A failed fetch of `/preinstalled/index.json` is retried by the next caller, and
+while it is unreachable the grid keeps every tile rather than pruning bundled ones.
+
+System rows. Any same-origin install of a bundled id, by first open or Store GET, writes
+`marks[id].seeded`, so the App Store and Settings keep withholding Remove when the bundled
+index cannot be fetched.
+
+Caches. This refines decisions 116 and 117 and the cache rule of decision 115: only release
+folders and builder files, whose keys name their content, are immutable on the mirror. Blog
+media, the model and display thumbnails revalidate daily. The builder verifies its compiler
+files against digests recorded at build time before using mirror bytes. The model and the
+Store's icons are display data, not code: they load from the mirror without a digest, with
+the same trust as the origin copy, and the model falls back to the origin when it fails.
+
+CI and authors. App builds need ImageMagick for the display icon; the workflows that build
+apps install it when the runner lacks it, and the author guides list it.

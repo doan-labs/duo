@@ -2,7 +2,7 @@ import { supports } from '../../sdk/compat.ts'
 import type { Catalog, CatalogRelease } from '../../sdk/manifest.ts'
 import { cdnMirror } from './cdn.ts'
 import { getInstalled } from './database.ts'
-import { install } from './lifecycle.ts'
+import { install, markSeeded } from './lifecycle.ts'
 
 type Bundled = { base: string; fallbackBase?: string; release: CatalogRelease }
 
@@ -10,6 +10,8 @@ let loading: Promise<Map<string, Bundled>> | undefined
 // Bundled releases this tab already found older than the install. Without it a stale tab, or a
 // reader on a newer Store release, would refetch the bundled metadata on every open.
 const declined = new Set<string>()
+// Ids whose seeded mark this tab already wrote or confirmed.
+const marked = new Set<string>()
 
 /** The catalog of sandbox apps bundled with the shell. Bytes download on first launch, not at boot. */
 export function loadPreinstalled() {
@@ -59,8 +61,15 @@ export async function ensurePreinstalled(id: string) {
   const installed = await getInstalled(id)
   try {
     const bundled = (await loadPreinstalled()).get(id)
-    if (!bundled || declined.has(`${id}@${bundled.release.release}`)) return
+    // Keyed on what is installed too: a decline only holds against the release it lost to.
+    const decision = `${id}@${installed?.current ?? ''}>${bundled?.release.release}`
+    if (!bundled || declined.has(decision)) return
     if (installed && (installed.source ?? location.origin) !== location.origin) return
+    // A same-origin install of a bundled id is a system row whichever path brought its bytes.
+    if (installed && !marked.has(id)) {
+      await markSeeded(id)
+      marked.add(id)
+    }
     if (
       installed &&
       [installed.current, installed.candidate, installed.failedVersion].includes(bundled.release.release)
@@ -71,8 +80,11 @@ export async function ensurePreinstalled(id: string) {
       fallbackBase: bundled.fallbackBase,
       trustedMirror: bundled.fallbackBase !== undefined
     })
-    if (outcome === 'declined') declined.add(`${id}@${bundled.release.release}`)
+    if (outcome === 'declined') declined.add(decision)
   } catch (error) {
     if (!installed || installed.state === 'removing') throw error
+    // Not surfaced in the UI: the installed release runs, and the next open tries again. This
+    // includes integrity failures: rejected bytes were never staged, so the safe outcome is the same.
+    console.warn(`Bundled update for ${id} unavailable; opening the installed release`, error)
   }
 }

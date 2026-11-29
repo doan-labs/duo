@@ -60,7 +60,9 @@ def items():
         base = CLIENT / prefix
         if base.exists():
             for path in base.rglob("*"):
-                if path.is_file():
+                # builder/runtime.js is a build intermediate the page never fetches, and the
+                # only builder file whose name does not change with its bytes.
+                if path.is_file() and path.relative_to(CLIENT).as_posix() != "builder/runtime.js":
                     yield path, path.relative_to(CLIENT).as_posix()
 
 
@@ -103,23 +105,25 @@ class R2:
             cursor = info["cursor"]
 
     def put(self, key: str, data: bytes, content_type: str, encoding=None):
+        headers = {"content-type": content_type, "cache-control": cache_control(key)}
+        if encoding:
+            headers["content-encoding"] = encoding
+        return self.request("PUT", key, data, headers).status
+
+    def cache_header(self, key: str):
+        """The object's stored Cache-Control, which the bucket listing does not report."""
+        return self.request("HEAD", key).headers.get("cache-control")
+
+    def request(self, method: str, key: str, data: bytes = b"", extra=None):
         payload = hashlib.sha256(data).hexdigest()
         now = datetime.datetime.now(datetime.timezone.utc)
         amz = now.strftime("%Y%m%dT%H%M%SZ")
         date = now.strftime("%Y%m%d")
-        headers = {
-            "host": self.host,
-            "x-amz-content-sha256": payload,
-            "x-amz-date": amz,
-            "content-type": content_type,
-            "cache-control": cache_control(key),
-        }
-        if encoding:
-            headers["content-encoding"] = encoding
+        headers = {"host": self.host, "x-amz-content-sha256": payload, "x-amz-date": amz, **(extra or {})}
         signed = ";".join(sorted(headers))
         canonical_headers = "".join(f"{name}:{headers[name]}\n" for name in sorted(headers))
         path = "/" + BUCKET + "/" + "/".join(urllib.parse.quote(part, safe="") for part in key.split("/"))
-        canonical = "PUT\n" + path + "\n\n" + canonical_headers + "\n" + signed + "\n" + payload
+        canonical = method + "\n" + path + "\n\n" + canonical_headers + "\n" + signed + "\n" + payload
         scope = f"{date}/auto/s3/aws4_request"
         string = "AWS4-HMAC-SHA256\n" + amz + "\n" + scope + "\n" + hashlib.sha256(canonical.encode()).hexdigest()
         key_sign = sign(("AWS4" + self.secret).encode(), date)
@@ -129,8 +133,10 @@ class R2:
         headers["Authorization"] = (
             f"AWS4-HMAC-SHA256 Credential={self.access}/{scope}, SignedHeaders={signed}, Signature={signature}"
         )
-        req = urllib.request.Request("https://" + self.host + path, data=data, headers=headers, method="PUT")
-        return urllib.request.urlopen(req, timeout=120).status
+        req = urllib.request.Request(
+            "https://" + self.host + path, data=data if method == "PUT" else None, headers=headers, method=method
+        )
+        return urllib.request.urlopen(req, timeout=120)
 
 
 def main():
@@ -154,12 +160,17 @@ def main():
             data = gzip.compress(data, compresslevel=9, mtime=0)
             encoding = "gzip"
         etag = hashlib.md5(data).hexdigest()
-        current = existing.get(key, {})
-        # Same bytes are skipped unless the listing shows a different cache policy, so objects
-        # first uploaded as immutable pick up the revalidated header once.
-        cached = (current.get("http_metadata") or {}).get("cacheControl")
-        if current.get("etag", "").strip('"') == etag and cached in (None, cache_control(key)):
+        stored = existing.get(key, {}).get("etag", "").strip('"')
+        if stored and stored != etag and cache_control(key) == IMMUTABLE:
+            # A content-named key never changes body: browsers and the edge may hold the old one
+            # for a year. Keep it; the shell's hash check falls back to the origin's copy.
+            print(f"cdn: {key} changed under an immutable key; kept the published object", file=sys.stderr)
             continue
+        if stored == etag:
+            # Same bytes. Content-named keys are done; the few revalidated ones are re-sent only
+            # when their stored header differs, so objects first uploaded as immutable get fixed once.
+            if cache_control(key) == IMMUTABLE or r2.cache_header(key) == REVALIDATED:
+                continue
         content_type = TYPES.get(path.suffix) or mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         uploads.append((key, data, content_type, encoding))
 
@@ -173,7 +184,7 @@ def main():
             except urllib.error.HTTPError as error:
                 if error.code < 500 or attempt == 3:
                     raise
-            except urllib.error.URLError:
+            except OSError:  # URLError, socket timeouts and resets
                 if attempt == 3:
                     raise
             time.sleep(2**attempt)
