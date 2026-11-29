@@ -94,7 +94,10 @@ service permission is shipped. See [roadmap](roadmap.md) for remaining validatio
 Hashes prove integrity relative to the selected catalog, not publisher identity. Catalogs
 are unsigned. Updates bind to the origin recorded at installation; a different catalog
 cannot take over an existing id's data. Provenance-less records accept only the shell
-origin. Source review, dependency review, artifact integrity and release signing are
+origin. The production R2 hostname is a byte mirror for first-party immutable files, not a
+separate catalog origin: it never supplies indexes, its bytes are hash-checked, the origin
+remains the fallback, and external developer catalogs keep the no-device-permissions rule.
+Source review, dependency review, artifact integrity and release signing are
 separate responsibilities; [publishing](publishing.md) is not a deployed service.
 
 [current platform verification](review.md) records adversarial Chromium checks and bounded native

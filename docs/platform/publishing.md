@@ -9,6 +9,14 @@ reloads that branch and serves it at `https://duo.doan-labs.com/catalog/`. Publi
 packages remain unpublished; developers use the local archive workflow in [development](dev.md).
 A separately hosted developer catalog stays supported and needs no source contribution.
 
+The hosted build also writes display derivatives for old catalog rows: when the newest release
+still carries only `icon-1024.png`, the website build creates
+`/catalog/thumbs/<id>/<version>+<hash>/icon-256.webp` outside the immutable release folder. Those
+thumbnails are rendering caches, never release files. In credentialed OpenShip production builds,
+`scripts/upload-cdn.py` mirrors immutable `/catalog/apps/`, `/preinstalled/apps/`, model, builder,
+video and thumbnail bytes to the public R2 bucket. The shell still reads catalog indexes from the
+origin and treats the mirror only as hash-checked byte storage with the origin as fallback.
+
 ## Submission contract
 
 `community-apps/<app-slug>/` holds manifest, source, `package.json` (plus `bun.lock` when it

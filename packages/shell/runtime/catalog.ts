@@ -3,6 +3,7 @@ import { type Catalog, networkOrigin, record, releaseId } from '../../sdk/manife
 import { PERMISSIONS } from '../../sdk/permissions.ts'
 import { PREVIEW_FEATURES } from '../../sdk/preview-features.ts'
 import type { Store, StoreRow, StoreState } from '../../sdk/store.ts'
+import { cdnMirror } from './cdn.ts'
 import { allInstalled, changes, getRelease, seededApps } from './database.ts'
 import { development, removeDevelopment } from './development.ts'
 import { install, restore, retry, uninstall } from './lifecycle.ts'
@@ -13,6 +14,15 @@ let catalog: Catalog = { apps: {} }
 // The hosted site serves the curated catalog at /catalog; a local shell only has the bundled /cdn output.
 const DEFAULT_SOURCES = ['/catalog', '/cdn', '/preinstalled']
 const DUO_CATALOG = 'Duo catalog'
+const iconPath = (root: string, id: string, release: string, icon: string) =>
+  root === '/catalog' && icon === 'icon-1024.png'
+    ? `/catalog/thumbs/${id}/${release}/icon-256.webp`
+    : `${root}/apps/${id}/${release}/${icon}`
+const releaseBase = (root: string, id: string, release: string) => {
+  const origin = `${root}/apps/${id}/${release}/`
+  const mirror = root === '/catalog' || root === '/preinstalled' ? cdnMirror(origin) : origin
+  return { origin, mirror, fallback: mirror === origin ? undefined : origin }
+}
 let source = '/cdn'
 let selectedCatalog: string | undefined
 let state: StoreState = { rows: [], loading: true, source: DUO_CATALOG, developer: false }
@@ -129,7 +139,7 @@ async function sync() {
           preinstalled: system(id),
           progress: progress.get(id),
           error: errors.get(id),
-          icon: release ? `${source}/apps/${id}/${release.release}/${release.icon ?? 'icon-1024.png'}` : undefined,
+          icon: release ? iconPath(source, id, release.release, release.icon ?? 'icon-1024.png') : undefined,
           repo: app.repo,
           bytes: release?.bytes,
           note: release?.note
@@ -239,7 +249,10 @@ export const store: Store = {
       if (!release) throw new Error('Requires a newer platform version')
       progress.set(id, 0)
       await sync()
-      await install(id, `${source}/apps/${id}/${release.release}/`, release, {
+      const base = releaseBase(source, id, release.release)
+      await install(id, base.mirror, release, {
+        fallbackBase: base.fallback,
+        trustedMirror: base.fallback !== undefined,
         progress: (value) => {
           progress.set(id, value)
           void sync()

@@ -1,6 +1,7 @@
 import { bytes, keyValid, PlatformError, valueValid } from '../../sdk/guards.ts'
 import { type CatalogRelease, releaseId } from '../../sdk/manifest.ts'
 import { LIMITS } from '../../sdk/protocol.ts'
+import { firstPartyMirror } from './cdn.ts'
 import {
   allInstalled,
   appLock,
@@ -124,11 +125,12 @@ export async function install(
   id: string,
   base: string,
   listed?: CatalogRelease,
-  options: { seeded?: boolean; progress?: (ratio: number) => void } = {}
+  options: { seeded?: boolean; fallbackBase?: string; trustedMirror?: boolean; progress?: (ratio: number) => void } = {}
 ) {
   return appLock(id, async () => {
     const old = await getInstalled(id)
-    const source = new URL(base, location.href).origin
+    const mirror = options.trustedMirror === true && firstPartyMirror(base)
+    const source = mirror ? location.origin : new URL(base, location.href).origin
     if (old && (old.source ?? location.origin) !== source)
       throw new PlatformError(
         'E_DENIED',
@@ -137,7 +139,13 @@ export async function install(
     const seeded = await transaction(['marks'], 'readonly', (tx) => read<{ seeded?: boolean }>(tx, 'marks', id))
     // A rebuilt bundle is a new release id, so a changed preinstalled app re-seeds as a candidate.
     if (options.seeded && seeded?.seeded && (!listed || old?.current === listed.release)) return
-    const bundle = await download(base, id, listed, options.progress)
+    let bundle: StoredRelease
+    try {
+      bundle = await download(base, id, listed, options.progress, false, mirror)
+    } catch (error) {
+      if (!options.fallbackBase) throw error
+      bundle = await download(options.fallbackBase, id, listed, options.progress)
+    }
     const next = releaseId(bundle.release)
     if (options.seeded && old && old.current !== next) {
       const current = await getRelease(old.current)

@@ -2067,3 +2067,20 @@ system row before its first install just as after it, whether bytes arrived thro
 open or Store GET; Settings and the App Store therefore do not offer Remove for it. This
 restates decision 70 for the lazy-install shape and supersedes any wording in decision 115
 or the contract amendments that implied a removed bundled app should stay removed.
+
+## 117. The production R2 mirror is a byte cache, not a catalog origin
+
+2026-11-29, accepted. `cdn.duo.doan-labs.com` mirrors immutable files already published
+under the shell origin's `/catalog/apps/` and `/preinstalled/apps/` trees so release
+bytes do not use origin egress. The mirror never carries the catalog index and never
+becomes the trust or update source: installation provenance remains the shell origin,
+the same-origin tree is the fallback, and every metadata and payload byte is still
+checked against the catalog hash and release hashes before use. Only the production
+shell hostname performs this substitution. An external developer catalog URL keeps its
+own origin rules and cannot use the mirror to acquire device permissions.
+
+Legacy community releases whose only display file is `icon-1024.png` keep that immutable
+release unchanged. The website build derives a 256 px WebP thumbnail outside the release
+folder under `/catalog/thumbs/`; it is a rendering cache, not release content, and is
+not listed in `release.json`. This refines decision 115: small display icons are required,
+but immutable release history is not rewritten to provide them.

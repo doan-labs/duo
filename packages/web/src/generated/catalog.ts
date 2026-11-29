@@ -29,7 +29,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-11-21T02:14:16.744Z",
     "updated": "2026-11-21T02:14:16.744Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.adrianpetkov.duo.tennisfortwo/1.0.0+c7fcc2ce/icon-1024.png",
+    "icon": "/catalog/thumbs/com.adrianpetkov.duo.tennisfortwo/1.0.0+c7fcc2ce/icon-256.webp",
     "changelog": "# 1.0.0\n\nFirst community release. A side-view rally after William Higinbotham's 1958 oscilloscope\ngame: a phosphor ball under gravity, a court line and a net. Tap where the ball\nshould land to strike it, play the bot on three levels or a friend on one screen, first to 11.\nBoth displays draw the same match; only the one you look at plays. No network, no device\npermissions.\n"
   },
   {
@@ -44,7 +44,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-09-29T00:49:16.149Z",
     "updated": "2026-09-30T04:16:17.823Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.linhtinhvovan.duo.chess/1.0.2+3115a367/icon-1024.png",
+    "icon": "/catalog/thumbs/com.linhtinhvovan.duo.chess/1.0.2+3115a367/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.0.2\n\n- Fixed the Level picker overflowing its track on the inner display. The\n  side rail now sizes to the segmented rows instead of squeezing them into\n  a fixed width, so \"Tournament\" keeps its whole label. Segments fill any\n  wider track and clip to an ellipsis only when space truly cannot hold\n  them, the New game/Undo pair wraps on narrow covers, and the result\n  card's copy can shrink under its button.\n\n## 1.0.1\n\n- Every colour, gap, padding and inset now comes from the kit tokens, so the\n  app passes the design gate and publishes. Translucent marks mix the kit\n  hues; the board well darkens through its own fill instead of a hand-typed\n  inset shadow, and the selection ring, capture rings and piece outlines are\n  borders and strokes rather than custom shadows. The look is unchanged.\n\n## 1.0.0\n\n- Added a complete chess engine: legal move generation with castling, en\n  passant and promotion, plus checkmate, stalemate, the fifty-move rule,\n  insufficient material and threefold repetition detection. Verified against\n  the standard perft positions through depth 4.\n- Added a real bot: negamax alpha-beta search with quiescence, iterative\n  deepening, killer and history ordering, and a material plus piece-square\n  evaluation. Three levels - Casual (shallow, blunders like a human), Club\n  (~0.5 s a move) and Tournament (~1.4 s a move).\n- Dark arcade look: an inset ivory-and-slate board well, glowing selection\n  and last-move marks, legal-target dots and capture rings, a pulsing check\n  alarm, and glass score chips for the You/Draw/Bot tally.\n- Tap-to-play with a floating promotion picker, an Undo that rolls back to\n  your turn, a SAN scoresheet (a column on the inner display, a strip on the\n  cover), and Play-as-White-or-Black switching.\n- Game state syncs through session storage, so folding mid-think hands the\n  board to the other display and the bot picks up there. The tally stays in\n  persistent storage across launches.\n- Synth cues for quiet moves, captures, checks and results, with a rumble\n  and `navigator.vibrate` beat on a decisive finish.\n"
   },
   {
@@ -59,7 +59,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-09-19T00:36:44.232Z",
     "updated": "2026-09-24T14:30:03.226Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.2048/1.1.0+17a50d77/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.2048/1.1.0+17a50d77/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.1.0\n\n- Redesigned the app: dark arcade look with gradient tile faces, glass score\n  chips, an inset board well, a d-pad tray, and a settled board overlay for\n  win and game over.\n- Board state now syncs through session storage, so folding the phone hands\n  the same game to the other display.\n- Fixed \"won\" firing again on moves made while a 2048 tile was already on\n  the board; the game-over test now reads settled tile values.\n- Bottom padding clears the home indicator; the New game button no longer\n  sits under it.\n\n## 1.0.4\n\n- Built against UI kit 1.0.0 token names.\n\n## 1.0.3\n\n- Both merging tiles now glide into the target cell; the merged value appears on arrival.\n\n## 1.0.2\n\n- Added responsive tile reveals, press feedback, and a gentle game-state transition.\n\n## 1.0.1\n\n- Constrained the board, controls, and game-over message to the active display.\n\n## 1.0.0\n\n- Added the 2048 puzzle with swipe, keyboard, and on-screen controls.\n- Added responsive layouts for the inner and cover displays.\n"
   },
   {
@@ -74,7 +74,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-10-06T03:30:20.559Z",
     "updated": "2026-10-06T03:30:20.559Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.battleship/1.0.0+26538bd1/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.battleship/1.0.0+26538bd1/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.0.0\n\nFirst release.\n\n- Tap-to-place fleet deployment with bearing rotation, a live legal-position\n  ghost, pickup-and-relay by tapping a placed hull, and one-tap Auto and\n  Clear.\n- Turn-based firing on the enemy grid with hit, miss and sunk pegs, kill\n  reveals of sunk enemy hulls, and a last-shot marker.\n- A hunt-and-target bot that chases damaged hulls along their axis and never\n  fires twice at the same cell.\n- Shot history log, both fleet rosters with per-hull damage, and victory or\n  defeat states with a match summary card.\n- Match and win tally persisted in `os.storage`: resume after reopening or\n  folding, on either display.\n- Inner display lays fleet and targeting grids side by side with a control\n  rail; the cover keeps the whole match playable behind a board toggle.\n"
   },
   {
@@ -89,7 +89,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-10-06T03:31:17.712Z",
     "updated": "2026-10-06T03:31:17.712Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.blockdrop/1.0.0+e3f0afa1/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.blockdrop/1.0.0+e3f0afa1/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.0.0\n\n- First release: moving and rotating pieces with kicks, gravity with lock\n  grace, line clears, scoring with combos and levels, next-three preview,\n  hold-once-per-drop, ghost piece, pause and resume, saved run and best score,\n  one gravity timer on the active display, and touch controls on both layouts.\n"
   },
   {
@@ -104,7 +104,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-10-08T09:38:35.274Z",
     "updated": "2026-10-08T09:38:35.274Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.circuitlab/1.0.0+6454db35/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.circuitlab/1.0.0+6454db35/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.0.0\n\nFirst release.\n\n- Digital-logic sandbox: up to four input switches, AND/OR/NOT/XOR gates and\n  output bulbs on a pannable, zoomable canvas with a dotted perfboard grid.\n  Node cards counter-scale for legibility at fit zoom; the cover tray grows\n  on a chevron when the inspector needs room.\n- Tap an output pin, then an input pin, to wire them - every pin is a\n  constant 44pt target anchored outside its part's body so a body tap is\n  never absorbed. Crowded pads repel; the ones that still cannot land on\n  clear space retire to dots deterministically, and the inspector wire row\n  stays the always-reachable path. Landing on a wired pin replaces it.\n  Cycles are refused at write time and repaired on load.\n- Each display keeps its own camera under `view:<doc>:<display>`: pan, zoom\n  and Fit on the cover never clobber the unfolded view, stored cameras\n  restore on reopen, and a remote edit refreshes content without moving this\n  display's frame. The welcome circuit seeds with constant node and wire\n  ids, so both displays seeding the same blank store still converge on one\n  half adder. New work admits only on `os.view.visible && os.view.active`\n  read live - an occluded copy can still report active, so visibility alone\n  is not enough and every pointer, key, control, confirm, audio, focus and\n  timer path takes both flags; writes and gestures already in flight finish\n  their own completion.\n- The cover tray's Build tab pins the parts palette above the inspector's\n  own scroll, so selecting a part can never slide the grid out from under a\n  tap already in flight. Tray segments and the zoom dock meet the 44pt\n  touch bar.\n- Live evaluation: HIGH signals propagate down the wires with a travelling\n  glow and marching dashes; open input pins read LOW, stated everywhere.\n- Live truth table enumerates every input row, bounded to the first eight\n  switches so a tampered document can never ask for billions of rows, with\n  the current switch pattern highlighted.\n- Nine challenges with fixed I/O rows - from a straight wire to a half adder\n  to a four-switch door lock - validated row by row; solved stamps persist.\n- Undo/redo per structural edit, one step per drag; selection, deletion with\n  confirmation, per-part labels.\n- Saved circuits in an on-device library; the open circuit and selection\n  follow the fold through `os.session`, the library through `os.storage`.\n  Every durable write is a conditional `rev`/`gen` commit that re-derives its\n  intent on conflict instead of resubmitting a stale snapshot: deletes are\n  tombstones a stale writer cannot resurrect, a lost ack is verified by\n  reading the key back, and a failed read or corrupt blob reports failed\n  rather than seeding an empty library or claiming Saved.\n- Quiet connect, switch, undo and solve sounds with a persisted mute toggle;\n  audio unlocks on the first gesture and only the visible copy plays.\n"
   },
   {
@@ -119,7 +119,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-09-19T10:54:31.264Z",
     "updated": "2026-09-25T15:18:57.749Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.flappyduo/1.0.2+a6daf032/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.flappyduo/1.0.2+a6daf032/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.0.2\n\n- The purchase receipt posts through `os.notify.post` as a real OS notification (banner over the display, then a card in Notification Center) instead of the in-app mockup. The painted avatar header goes with it.\n- The in-canvas notification flood stays a gameplay hazard; it never claimed to be the OS.\n\n## 1.0.1\n\n- Built against UI kit 1.0.0 token names.\n\n## 1.0.0\n\n- Initial release.\n- Canvas 2D game loop with the Duo as the player character; obstacles are numbered glass slabs.\n- Per-run fold counter; best score and money spent persisted via `os.storage`.\n- Difficulty keyed to game number and score: oscillating gaps, periodic blur, notification banners, slabs that snap shut, thrown accessories, speed increase; each game narrows the gap and adds speed.\n- Game-over dialog with score, best and medal tier; the only action is the purchase.\n- Payment sheet confirmed by a double-click of the frame side button, claimed through the SDK while the sheet is open. A glow marks the button position; confirmation runs processing, an animated check and a dismiss transition, then adds the price to the spent total and shows a notification with avatar from Tim Cook, John Ternus or Apple on the first three purchases only. The price rises 25% per game from $2,399.\n- Small home-screen widget via `os.widget.set`.\n- Synthesised flap, score, crash and payment cues via Web Audio.\n- Supports the inner and cover displays.\n"
   },
   {
@@ -134,7 +134,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-10-06T03:23:46.608Z",
     "updated": "2026-10-06T03:23:46.608Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.flashcards/1.0.0+9c3a0437/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.flashcards/1.0.0+9c3a0437/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.0.0\n\n- Create, rename and delete decks; add, edit and delete front/back cards.\n- Review flow: reveal the answer, then grade Again / Good / Easy with the\n  scheduled interval shown on every button; Again re-queues within the session.\n- Deterministic SM-2-style scheduling with persisted absolute due times,\n  bounded review history and truthful due/reviewed counts.\n- Session resume: an interrupted review reopens automatically across folds and\n  relaunches; the open editor draft survives a fold via session state.\n- Cover-first layout with a wide rail + detail split, grouped-row cards list,\n  light theme, reduced-motion support.\n"
   },
   {
@@ -149,7 +149,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-09-19T02:44:33.747Z",
     "updated": "2026-09-25T01:59:46.064Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.habitstreaks/1.1.0+71a61bff/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.habitstreaks/1.1.0+71a61bff/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.1.0\n\n- Redesigned the app on the UI kit token scales: a dark arcade look with a\n  green glow, a glass completion chip, and Dynamic Type sizes throughout.\n- Added a wide layout for the inner display - brand, counter and hint sit\n  beside the habit list - while the cover keeps the compact stack.\n- Added motion: a staggered list entrance, a streak pulse on completion and\n  an all-done celebration, all off under reduced motion.\n- Today's checkmarks now sync through session storage, so folding the phone\n  hands the same day to the other display; history still lives in app\n  storage.\n- Bottom padding clears the home indicator.\n\n## 1.0.1\n\n- Built against UI kit 1.0.0 token names.\n\n## 1.0.0\n\n- Added three daily habits with one-tap completion.\n- Added persistent completion dates and streak counts.\n"
   },
   {
@@ -164,7 +164,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-10-08T09:37:19.102Z",
     "updated": "2026-10-08T16:29:42.167Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.jigsaw/1.0.1+c8fe520b/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.jigsaw/1.0.1+c8fe520b/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.0.1\n\n- A copy that fails to open now recovers instead of sitting on a blank\n  screen: a settled failed seed or a failed storage hydrate shows a legible\n  \"Could not open your puzzle\" state on both displays, and a quiet\n  \"Opening\" line while a load is still in flight. Retry stays hidden while\n  a seed attempt is pending or queued.\n- Retry remounts the copy, resubscribing the storage mirrors and re-reading\n  authoritative entries, so a saved library can never be replaced by a fresh\n  random game.\n- A proven pre-apply read failure re-derives the seed automatically, bounded\n  to two attempts. A dead generation or an ambiguous commit outcome is\n  terminal for that copy: no automatic or manual retry is offered in the\n  same session, only Close and reopen.\n\n## 1.0.0\n\n- First release: three original SVG illustrations (Harbour Dawn, Alpine\n  Meadow, Lantern Night) at 12, 24 and 48 pieces, each config saved\n  separately with resume.\n- Interlocking piece geometry from a seeded shared-edge grid: neighbours are\n  complementary by construction, drawn as clipped art slices.\n- Full play on the cover display via Board/Pieces switching and\n  tap-select/tap-place; the inner display shows board and tray together with\n  drag-and-drop onto the board or back to the rail.\n- Snap placement with a live target preview, tray filters (all, corners,\n  edges), picture guide toggle, pan/pinch/wheel zoom with a fit control, and\n  keyboard placement (arrows nudge, Enter drops, Backspace returns).\n- Soft lift/drop/snap/complete cues from a WebAudio synth with a persisted\n  mute; destructive reset asks first; completion detection raises the result\n  card; shared session state carries the game across a fold and os.storage\n  keeps it across relaunches.\n"
   },
   {
@@ -179,7 +179,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-09-19T02:47:25.458Z",
     "updated": "2026-09-25T02:25:00.266Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.memorymatch/1.1.0+d83047d4/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.memorymatch/1.1.0+d83047d4/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.1.0\n\n- Redesigned with a dark arcade look on UI kit token scales.\n- Split the deck logic into `game.ts` and the styles into `styles.ts`.\n- Added reduced-motion-gated animations: card flip, match pulse, mismatch shake, and a board-cleared celebration.\n- Rebuilt the layout on `useWide`: stats and New game sit beside the board on the inner display and stack on the cover.\n- Persisted a best (fewest moves) score through `os.storage`.\n- Synced the live board through `os.session`, so folding to the other display continues the identical shuffle.\n\n## 1.0.1\n\n- Built against UI kit 1.0.0 token names.\n\n## 1.0.0\n\n- Added a twelve-card memory matching game.\n- Added move tracking and a compact cover-friendly board.\n"
   },
   {
@@ -194,7 +194,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-10-06T03:32:15.508Z",
     "updated": "2026-10-06T03:32:15.508Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.mindmap/1.0.0+72d8682c/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.mindmap/1.0.0+72d8682c/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.0.0\n\nFirst release.\n\n- Infinite canvas with pan, zoom, fit and drag-to-move nodes.\n- Add children, rename and recolour nodes, delete branches with a two-tap\n  confirm.\n- Multiple maps in an on-device library; switch, create and delete maps from\n  the panel or the cover sheet.\n- The open map and selection follow the fold through `os.session`; the library\n  persists through `os.storage` with validation and repair on load.\n"
   },
   {
@@ -209,7 +209,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-10-06T03:24:43.901Z",
     "updated": "2026-10-06T03:24:43.901Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.minesweeper/1.0.0+a896101c/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.minesweeper/1.0.0+a896101c/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.0.0\n\n- Added classic Minesweeper on three cover-friendly boards: Easy 9x9,\n  Medium 12x12 and Hard 16x16, all sized to fit the square well.\n- First reveal is always safe and always opens a region: mines are placed\n  only after the first tap, outside that cell and its neighbours.\n- Added flag mode as an explicit toggle button, with right-click and\n  touch long-press as the mouse/keyboard alternatives.\n- Added a mine counter, a running timer derived from shared timestamps,\n  win/loss reveal and restart, plus per-preset plays, wins and best times.\n- The running board, flags, status and clock persist in app storage, so a\n  fold mid-game hands the identical board to the other display and a\n  relaunch resumes it; flag mode mirrors through the session.\n- Added a wide layout: difficulty, controls, per-preset stats and the hint\n  sit in a rail beside a larger board on the inner display.\n- Keyboard play: arrows move the focused cell, Enter/Space opens, F flags,\n  G toggles flag mode, R/N starts a new game.\n"
   },
   {
@@ -224,7 +224,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-10-06T03:29:24.681Z",
     "updated": "2026-10-06T03:29:24.681Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.musicsketchpad/1.0.0+9e101453/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.musicsketchpad/1.0.0+9e101453/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.0.0\n\n- Added a fold-aware sixteen-step sequencer with four built-in voices: keys on a pentatonic scale, hi-hat, snare and kick.\n- Added tap-to-edit pads with drag-to-paint, per-track mutes and a tempo slider from 60 to 184 BPM.\n- Added saved loops with load and delete, plus autosave of the working sketch through `os.storage`.\n- Laid out cover-first: vertical pads and a chip strip of loops on the cover, the grid beside a transport rail on the inner display via `useWide`.\n- Kept sound owner-only: one AudioContext and lookahead scheduler on the owning copy, gesture unlock inside taps, a \"tap the other display\" hint when autoplay blocks, and full teardown on pause or ownership loss.\n"
   },
   {
@@ -239,7 +239,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-10-06T03:26:39.698Z",
     "updated": "2026-10-06T03:26:39.698Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.nonogram/1.0.0+241338b1/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.nonogram/1.0.0+241338b1/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.0.0\n\n- First release: ten original puzzles (five 5 x 5, five 10 x 10), each verified\n  to have exactly one solution by the solver in game.ts.\n- Fill, mark and erase tools with drag strokes, a per-stroke undo stack, an\n  undoable two-tap clear, and keyboard play (arrows move, Space applies,\n  1/2/3 switch tools, Ctrl/Cmd+Z undoes).\n- Puzzle picker with live progress and per-puzzle stats: solves and best time,\n  persisted across relaunches through os.storage.\n- Cover-first layout; the wide layout adds a side rail with stats. Shared\n  session state keeps both displays on the same board through a fold.\n- Adaptive light and dark themes via the device switches, solved banner with\n  replay/next, reduced-motion aware animations.\n"
   },
   {
@@ -254,7 +254,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-10-08T09:35:01.917Z",
     "updated": "2026-10-08T09:35:01.917Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.pantry/1.0.0+a46cb6f1/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.pantry/1.0.0+a46cb6f1/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.0.0\n\n- Added a food inventory: name, quantity with unit (pcs, packs, g, kg, ml, l),\n  shelf (pantry, fridge, freezer) and an optional best-before date, with\n  same-batch merging when a name, unit, shelf and date already exist.\n- Added consume and restock steppers on every row (unit-sized steps clamped at\n  zero and a maximum, never negative) plus an edit sheet with save and a\n  two-step destructive delete.\n- Added a \"Use soon\" card sorting dated stock expiry-first, with textual\n  badges (Expired, Today, N days, Out) that never rely on colour alone.\n- Added inventory search, shelf/soon filter chips and a \"Use soon / A-Z\" sort,\n  mirrored across displays through `os.session`.\n- Added an independent shopping checklist with notes, tick-off, bought badges\n  and a Clear bought sweep.\n- Cover-first layout with complete feature parity; the inner display pairs the\n  entry form and use-soon card beside inventory and the shopping list through\n  `useWide`.\n- Persisted the whole document through `os.storage` behind a journaled sync\n  engine (`sync.ts`): accepted ops carry per-copy sequence stamps and\n  high-watermark coverage, replay over any adopted base, keep deletes through\n  tombstones and retry honestly on storage failures, so rapid input, two-copy\n  writes and delayed watch echoes cannot drop an accepted change. Adoption is\n  a coverage-gated causal union - a wholly-covered document contributes no\n  rows, a covered `src` provenance marks a deliberately dropped row, and a\n  repair write restores what a stale whole-blob flight erased - so a peer op\n  stays immortal in every copy that observed it; unattested blobs fold empty\n  and legacy pre-protocol documents still adopt wholesale.\n- Moved every durable write onto the SDK's conditional storage contract:\n  document and receipt commits carry the `{rev, gen}` token of the base they\n  were computed from, so a losing write rejects `E_CONFLICT` with zero\n  effects instead of clobbering a peer's confirmed rows, a dead-generation\n  token rejects `E_GONE`, and an ambiguous acknowledgement resolves by reading\n  the key back and matching the same operation's identity before retrying.\n  Conflicts rebase the same intents onto the moved base rather than\n  resubmitting a frozen document, which closes late-write and receipt-trim\n  losses (including accepted adds over-counting after a merge replay) across\n  conflicts, unknown acks, trims and cold closes.\n- Made same-batch merging exact under replay: ops stamp row provenance\n  (`src`), and merge folds batch siblings so a replayed duplicate drops and\n  genuinely concurrent adds sum onto the canonical row.\n- Added per-display operation receipts (`pantry-ops-cover` /\n  `pantry-ops-inner`): a bounded durable op log per display written before\n  its document commit, so a confirmed op survives even when every engine\n  that saw it was torn down before a stale write landed.\n- Soft synth cues on add, use, restock, check and delete, gated on the SDK's\n  synchronous `os.view` visible and active pair (timers, focus and every\n  deferred callback re-check at execution; already-admitted writes still\n  finish after a fold), with a visible persisted mute toggle.\n- Legibility pass: field labels, optional hints, sort chips and badges run at\n  12pt or more; badge urgency sits on a tone dot and edge with readable text\n  in both themes.\n- Honest status terminals: `loading` only until the first settled read,\n  `synced` once the base lands and the journal drains - including an empty\n  journal - and `retrying` while storage calls fail; confirmations describe\n  the accepted change rather than claiming a durable save.\n"
   },
   {
@@ -269,7 +269,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-10-08T09:39:22.060Z",
     "updated": "2026-10-08T09:39:22.060Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.paperfold/1.0.0+88c8ae84/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.paperfold/1.0.0+88c8ae84/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.0.0\n\n- Six beginner models with original step diagrams: Dart, Boat, Cup, Helmet,\n  Tulip and Balloon.\n- Flat origami-diagram language: dashed blue valley folds, dash-dot orange\n  mountain folds, green motion arrows and faint landing outlines, with an\n  in-app legend sheet.\n- Back / Next / Finish transport, replay, per-model saved step progress, and\n  a result screen that suggests the next un-folded model.\n- Cover shows one large diagram plus the current instruction; the inner\n  display pairs the diagram with a tappable steps overview rail.\n- Gentle paper-step sound cues with a visible, persisted mute toggle; a\n  persisted motion toggle joins the OS reduced-motion setting.\n- Admission gate: a hidden or inactive copy rejects new user intent\n  (input, steps, prefs, legend, audio unlock) before any state moves;\n  transport resolves from the best-known step and drops intents a peer\n  switched away from.\n- Durable writes are conditional on the SDK 0.1 atomic API (`entry` +\n  `{ rev, gen }` tokens): typed conflicts rebase the intent on the exact new\n  value, ambiguous outcomes report unknown and retry through the deduped\n  reconcile instead of a blind second write, E_GONE stops a dead\n  generation, and reset tombstones carry an incarnation so max merge cannot\n  resurrect erased progress.\n- Shared step position across both displays via session state; progress and\n  preferences persist in device storage.\n- Durable progress: bounded per-model receipts are now the only written\n  record - the whole-map aggregate is never overwritten by ordinary\n  writes, so a stale writer has nothing left to clobber (peer write\n  landing late, old acknowledged flight, reload mid-flight). Every receipt\n  write is read-modify-verify: it unions the committed record, stores\n  once, and re-reads to catch a racing commit; `hi` only grows and `done`\n  never unlatches, so a regressed same-model write is a no-op. A live copy\n  unions aggregate plus receipts on every observed change and repairs\n  whichever durable side lacks the facts, deduped by observed content and\n  re-armed when a copy becomes live; an unacked write schedules one\n  deduped retry instead of silently dropping.\n"
   },
   {
@@ -284,7 +284,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-10-17T13:04:23.917Z",
     "updated": "2026-10-17T13:04:23.917Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.phrasebook/1.0.0+d195da9b/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.phrasebook/1.0.0+d195da9b/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.0.0\n\n- 41 travel phrases in five groups (Basics, Getting around, Eating out, Shopping, Help)\n  in Spanish, French, German, Italian, Portuguese, Japanese and Vietnamese. Japanese\n  carries a romanisation under every phrase.\n- Show view: the phrase set as large as its longest word allows, with the English meaning\n  below, so it can be held up to the person you are speaking to.\n- Cover-first layout: the list and the show view are two screens on the cover and sit\n  side by side on the inner display. A phrase opened on one display is the one the\n  other display shows after the fold.\n- Search across English, the chosen language and its romanisation, ignoring accents.\n- Starred phrases, the chosen language and the open phrase survive a fold and a relaunch\n  (the open phrase lasts for the session).\n- Works offline: no network, no permissions, no account.\n"
   },
   {
@@ -299,7 +299,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-10-06T03:25:44.374Z",
     "updated": "2026-10-06T03:25:44.374Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.pixelstudio/1.0.0+b4bab39a/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.pixelstudio/1.0.0+b4bab39a/icon-256.webp",
     "changelog": "# 1.0.0\n\nFirst release: a pixel-art editor on 16 x 16 and 32 x 32 canvases with a token-colour\npalette, paint, fill, erase and eyedropper tools, stroke-level undo/redo, a confirmed\nclear, live pixel preview and a named local gallery. The working draft and undo history\nsurvive folding and relaunch through app storage and the session mirror.\n"
   },
   {
@@ -314,7 +314,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-10-06T03:27:34.405Z",
     "updated": "2026-10-06T03:27:34.405Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.pocketbudget/1.0.0+34617859/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.pocketbudget/1.0.0+34617859/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.0.0\n\n- Added dated expense entries with add, edit and delete, validated input and\n  integer minor-unit amounts.\n- Added seven spending categories with monthly limits editable per category.\n- Added a month breakdown chart (spend against each limit) and a day-by-day\n  spending strip, with explicit previous/next month navigation and a Today\n  jump.\n- Cover-first layout: entry, limits and both charts stay usable at 387 pt;\n  the inner display puts the ledger beside the monthly breakdown through\n  `useWide`.\n- Persisted the ledger through `os.storage` and mirrored it plus the viewed\n  month through `os.session`, so a fold mid-entry hands the same state to the\n  other display.\n"
   },
   {
@@ -329,7 +329,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-09-19T15:45:23.924Z",
     "updated": "2026-09-25T02:01:00.829Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.pomodoro/1.1.0+19d3c5db/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.pomodoro/1.1.0+19d3c5db/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.1.0\n\n- Fixed the countdown tick: the phase flip no longer hides inside a `setSeconds` updater. The timer now runs off a single end timestamp, so focus-to-break rollovers are deterministic under StrictMode and concurrent rendering.\n- Rebuilt the layout on `useWide`: the inner display puts the controls beside the timer card, the cover stacks them clear of the home bar.\n- Restyled on the UI kit token scales (radius, shadow, easing, space, typeScale, weight, tracking, leading, glass) in the dark arcade look, with `cardIn`/`modeIn` motion gated behind `prefers-reduced-motion`.\n- Split the single file into `main.tsx`, `timer.ts` and `styles.ts`.\n- Made the fold sync real: mode, running state and the countdown itself publish through `os.session`, so folding mid-block continues the same timer on the other display.\n\n## 1.0.1\n\n- Built against UI kit 1.0.0 token names.\n\n## 1.0.0\n\n- Added a fold-aware Pomodoro focus and break timer.\n- Added a large inner-display timeline and compact cover controls.\n"
   },
   {
@@ -344,7 +344,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-10-06T03:28:27.949Z",
     "updated": "2026-10-06T03:28:27.949Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.recipebox/1.0.0+befb7e1a/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.recipebox/1.0.0+befb7e1a/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.0.0\n\n- Save, edit and delete recipes with a name, a note, ingredients and ordered\n  steps.\n- Check ingredients off while you prep; checks persist between sessions.\n- Step-by-step cooking mode with progress bar, previous/next controls and a\n  tap-to-jump step list; the current step persists so cooking can pause.\n- Fold handoff: the open screen (list, recipe, cooking or an in-progress edit)\n  syncs through session storage, so the other display continues in place.\n- Two sample recipes on first launch; a plain empty state once everything is\n  deleted.\n"
   },
   {
@@ -359,7 +359,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-10-08T07:43:58.907Z",
     "updated": "2026-10-08T07:43:58.907Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.reversi/1.0.0+3ab4daee/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.reversi/1.0.0+3ab4daee/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.0.0\n\n- Added Reversi on the classic 8x8 board with the standard opening and black\n  moving first.\n- Added solo play against three real engines: Easy plays randomly, Medium\n  greedily evaluates a positional table, and Hard runs an alpha-beta negamax\n  search with iterative deepening and an endgame solve.\n- Added local pass-and-play, automatic forced passes, and game end on\n  consecutive no-moves with exact scores, draws included.\n- Added legal-move hints with a hover ghost that rings the discs a move would\n  flip, a deliberate per-direction flip cascade for captures, and a last-move\n  marker.\n- Added a move history log with pass entries, a persistent match tally, live\n  disc scores and a speaker mute switch.\n- Added undo: one ply in two-player mode, rewind-to-your-turn solo, never\n  while the bot is thinking; new game, mode and colour switches confirm before\n  discarding a live match.\n- The match persists in app storage, so folding mid-move hands the identical\n  position to the other display and relaunching resumes it; the bot thinks\n  only on the active display.\n- Keyboard play: arrows rove the board, Enter/Space places, U undoes, N asks\n  for a new game, H toggles hints, M mutes.\n"
   },
   {
@@ -374,7 +374,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-10-08T09:35:50.916Z",
     "updated": "2026-10-08T09:35:50.916Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.roomplanner/1.0.0+85ec5b21/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.roomplanner/1.0.0+85ec5b21/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.0.0\n\n- Every persistence write is conditioned on the storage space's own\n  revision and generation (SDK 0.1 entry/set/del): the library merge, the\n  session doc mirror and preferences all re-read and rebase their intent on\n  E_CONFLICT instead of letting a stale whole-doc payload land\n  last-writer-wins, and report E_GONE as a terminal refusal. A timed-out\n  write reads back exactly once: byte-equal evidence reports applied and\n  any other stored value reports 'unknown' - the unresolved outcome is\n  never resolved by replaying the request, so a peer's confirmed-later\n  commit can never be overwritten by a stale intent's second flight.\n  A failed read is still 'unknown', never an implied-empty library to\n  seed over. Stored plan versions are a strict commit order: an\n  equal-version fork (two copies editing one plan in a millisecond) is a\n  second commit that binds one past the stored stamp, while a cached\n  union, a timed-out re-entry or a repair re-offer of a frozen snapshot\n  can never erase an acknowledged peer's equal-stamp commit.\n- The width callout now pins to the room's top edge in canvas space and\n  clamps below the zoom dock, so it can never slide under the dock's chrome\n  on either display or theme.\n- Plan deletes carry an incarnation tombstone: a peer still holding the\n  deleted layout moves to a surviving plan (or one shared recovery layout)\n  instead of editing a ghost whose next save would resurrect it, and stale\n  callbacks/mirrors of the dead incarnation are declined. Same-id\n  recreations born after the delete survive legitimately.\n- Initial release: scaled floor planning with a 16-piece catalogue, drag,\n  rotate and snap, wall-gap measurements, issue flags, undo/redo, named\n  layouts, metric/imperial units, quiet cues and dual-display sync.\n"
   },
   {
@@ -389,7 +389,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-09-19T00:39:24.492Z",
     "updated": "2026-09-24T14:52:29.430Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.snake/1.2.3+9d3bf860/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.snake/1.2.3+9d3bf860/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.2.3\n\n- Rebuilt the UI: on wide boxes the arrow pad sits in a control deck on the right of the board; on the cover the pad is right-aligned with New run on the left and extra edge insets keep it clear of the screen's corner mask.\n- Added a food ripple ring, an eat burst with a floating +1, a death shake with a red flash, a tapered snake tail, ready-state pulses, and a pressed-arrow flash; all gated behind reduced-motion.\n- Restyled on the UI kit token scales: radius, shadow, easing, motion press, type scale, tracking, leading, and space.\n\n## 1.2.2\n\n- Fixed the food dot rendering at the board's corner instead of its cell: the pulse animation overrode the translate used for placement, so the point could never be reached.\n- Fixed instant self-collision from quick turns: steering input now queues one turn per tick instead of applying a reversal mid-tick.\n\n## 1.2.1\n\n- Built against UI kit 1.0.0 token names.\n\n## 1.2.0\n\n- Made the folded Duo mark the animated snake head using the exact product-icon geometry.\n- Added a calm breathing glow and reduced-motion fallback to the logo character.\n\n## 1.1.0\n\n- Added smooth snake movement, a breathing food animation, score feedback and a polished game-over state.\n- Added swipe steering, focus states and reduced-motion fallbacks for both displays.\n\n## 1.0.1\n\n- Constrained the board, controls, and game-over message to the active display.\n\n## 1.0.0\n\n- Added a touch-friendly Snake game with keyboard support.\n- Added responsive layouts for the inner and cover displays.\n"
   },
   {
@@ -404,7 +404,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-10-08T08:55:54.993Z",
     "updated": "2026-10-08T08:55:54.993Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.solitaire/1.0.0+16250758/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.solitaire/1.0.0+16250758/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.0.0\n\nFirst release.\n\n- Classic Klondike in Draw 1 or Draw 3: stock, waste, seven tableau columns\n  and four foundations, with face-down reveals and kings-only empty columns.\n- Tap-select, tap-destination play on both displays: lifted runs light their\n  legal landings, illegal drops shake and explain, double-tap sends a card to\n  its best home.\n- Full undo one move at a time, honest hints that lift the best move, an\n  Auto-finish that sweeps safe cards home, and a move counter with per-mode\n  plays, wins and bests.\n- Original vector card art drawn for this table, a staggered deal wave, 3D\n  card flips, a winning foundation hop, and quiet synthesized card sounds with\n  a persisted mute.\n- The match - deal seed plus the complete move log - persists in `os.storage`:\n  fold, relaunch or switch displays and the same table rebuilds, undo history\n  included. A corrupt record is reported, never silently reset.\n- New game and mode switches ask before abandoning a live deal; the sheet\n  traps focus, inerts the table and returns focus on close.\n"
   },
   {
@@ -419,7 +419,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-10-06T03:22:45.274Z",
     "updated": "2026-10-06T03:22:45.274Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.sudoku/1.0.0+cf0093f1/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.sudoku/1.0.0+cf0093f1/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.0.0\n\n- First release: deterministic daily puzzle and easy/medium/hard free play.\n- Generator digs symmetric clue pairs only while the puzzle keeps a unique\n  solution, and grades each puzzle by the solving techniques required\n  (singles, pairs and locked candidates, then search) so the difficulty label\n  is honest.\n- Number pad with remaining counts, pencil marks, erase, undo, conflicts in\n  red, a hint that explains its deduction, restart and new game.\n- Daily and free-play boards persist and resume across relaunches; the live\n  game - selection, notes and clock included - follows the fold between\n  displays.\n- Wide layout puts the board beside the pad, tools and stats; the cover keeps\n  a readable full board with touch controls. Light and dark themes.\n"
   },
   {
@@ -434,7 +434,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-09-19T02:44:02.579Z",
     "updated": "2026-09-25T02:41:55.763Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.tictactoe/1.1.0+82bf1ef2/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.tictactoe/1.1.0+82bf1ef2/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.1.0\n\n- Redesigned the app: dark arcade look with glass score chips, an inset\n  board well, glowing X and O marks, and a floating result card that clears\n  the home indicator.\n- Rebuilt the layout on `useWide`: on wide boxes the controls sit on a rail\n  beside the board; on the cover they stack under it.\n- Added a mark pop, a board-in entrance, a win-line reveal, and a reset\n  transition; every animation is one-shot, composited, and gated behind\n  reduced-motion.\n- Added synth sound cues: a woodblock tick on each placement, a rising win\n  jingle, and a soft two-note motif on a draw. A win also pops sparkles off\n  the line and makes the board rumble, with `navigator.vibrate` where the\n  hardware has it.\n- Live game state (board, turn, scores) now syncs through session storage,\n  so folding the phone hands the same in-progress match to the other\n  display. The win tally stays persisted across launches.\n- Split the source into game.ts (pure logic and wire helpers), styles.ts\n  (StyleX on the UI kit token scales), and main.tsx (wiring).\n\n## 1.0.1\n\n- Built against UI kit 1.0.0 token names.\n\n## 1.0.0\n\n- Added a two-player Tic-Tac-Toe board.\n- Added round reset and persistent win tracking.\n"
   },
   {
@@ -449,7 +449,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-10-08T08:31:23.719Z",
     "updated": "2026-10-08T08:31:23.719Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.tripplanner/1.0.0+07eae126/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.tripplanner/1.0.0+07eae126/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.0.0\n\n- Named trips with start/end date ranges, statuses computed from real dates,\n  and a stat overview (days, stops, legs, stays, packing progress).\n- Ordered day-by-day stops on a timeline with optional time, address and\n  notes; add, edit, delete with confirmation, Arrange-mode reorder, and a\n  \"Later\" lane for unscheduled ideas.\n- Editable travel legs (flight, train, drive, bus, ferry, walk, other) with\n  route, date, departure/arrival times and reference, plus stays with\n  check-in/check-out validation.\n- Packing checklist with progress bar, one-tap clear-packed and undo.\n- Per-stop inspector: cover pushes a full detail page, inner shows a glass\n  rail with stop details or the trip overview.\n- Editor drafts, selection, undo and mute preference survive folds and\n  relaunches; deletes offer an 8 second undo on both displays.\n- Quiet action cues (check, save, delete, undo, error) with a persisted mute\n  toggle, unlocked on first gesture and silent when audio is unavailable.\n- Light and dark themes, reduced-motion support, roving-arrow day chips and\n  44pt targets throughout.\n- Ordered storage commits with no reads, no rollback and no app-level\n  retry: record writes land first, then retained tomb markers, then the\n  index - a peer edit landing mid-commit is preserved (orphan recovery),\n  never erased by old work. Each planned write is issued once (the SDK\n  owns same-request-ID timeout retry; re-sending a payload as a new\n  request could clobber a peer's confirmed edit). Refusals report\n  'missed'; timeouts/closes/transport failures report 'unknown', so a\n  commit resolves 'applied', 'failed' (provably nothing landed) or\n  'partial' (landed or ambiguous data preserved, honestly reported).\n  Records are never deleted; tombs are ~16 bytes each but retained per\n  historical delete - the platform quota, not the trip cap, is the bound.\n  Nothing accepted silently vanishes across a fold or a storage outage,\n  and an acknowledged delete can never resurrect.\n"
   },
   {
@@ -464,7 +464,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-09-19T02:45:10.608Z",
     "updated": "2026-09-25T02:24:24.143Z",
     "permissions": [],
-    "icon": "/catalog/apps/com.mnismt.duo.wordlemini/1.1.0+8b3eca1f/icon-1024.png",
+    "icon": "/catalog/thumbs/com.mnismt.duo.wordlemini/1.1.0+8b3eca1f/icon-256.webp",
     "changelog": "# Changelog\n\n## 1.1.0\n\n- Redesigned as a retro CRT cabinet: pixel-bevel tile faces, a dithered board\n  well, chunky raised keys with magenta action accents, a marquee header, a\n  blinking prompt caret, and a scanline overlay.\n- Added motion: staggered sprite-stepped per-tile flips on submit, a row\n  shake for short words, a win bounce on the solving row, and tinted key\n  transitions - all off under prefers-reduced-motion.\n- The in-progress attempt (guesses, the half-typed row, status) now syncs\n  through os.session, so folding the phone continues the same puzzle mid-guess\n  on the other display; daily results still persist per day.\n- Rebuilt the layout on useWide: side-by-side board and keyboard with larger\n  keys on the wide display, a compact stack on the cover, and padding that\n  clears the home indicator.\n- Added physical keyboard support (letters, Enter, Backspace).\n\n## 1.0.1\n\n- Built against UI kit 1.0.0 token names.\n\n## 1.0.0\n\n- Added a six-guess daily Wordle-style puzzle.\n- Added an on-screen keyboard and local daily progress.\n"
   },
   {
@@ -479,7 +479,7 @@ export const CATALOG: CatalogApp[] = [
     "created": "2026-09-19T15:45:19.935Z",
     "updated": "2026-09-25T02:00:26.649Z",
     "permissions": [],
-    "icon": "/catalog/apps/labs.doan.fold-compass/1.1.0+112a7cfe/icon-1024.png",
+    "icon": "/catalog/thumbs/labs.doan.fold-compass/1.1.0+112a7cfe/icon-256.webp",
     "changelog": "# 1.1.0\n\nMoved the reference interface onto UI kit spacing, type, radius, glass, shadow and motion\ntokens. Added box-aware inner-display layout, a reduced-motion-safe card entrance and a\nsmooth live hinge-meter transition while preserving per-display hinge state and field-note\nstorage.\n\n# 1.0.1\n\nBuilt against UI kit 1.0.0 token names.\n\n# 1.0.0\n\nFirst community release. A hinge meter with distinct desk, folded and pocket layouts,\nlive display state and an app-private field note. No network, no device permissions.\n"
   },
   {

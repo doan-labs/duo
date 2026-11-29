@@ -52,7 +52,8 @@ export async function download(
   id: string,
   listed?: CatalogRelease,
   progress?: (ratio: number) => void,
-  dev = false
+  dev = false,
+  firstParty = false
 ): Promise<StoredRelease> {
   const url = new URL(base, location.href)
   if (!url.pathname.endsWith('/')) url.pathname += '/'
@@ -66,7 +67,7 @@ export async function download(
   const release: Release = parsed
   if (release.manifest.id !== id || (listed && releaseId(release) !== listed.release))
     throw new Error('Release identity mismatch')
-  if (listed && url.origin !== location.origin && release.manifest.permissions?.length)
+  if (listed && url.origin !== location.origin && !firstParty && release.manifest.permissions?.length)
     throw new Error('Device permissions are not enabled for external developer catalogs')
   const total = release.files.reduce((sum, file) => sum + file.bytes, 0)
   if (total > RELEASE_HARD || release.files.find((f) => f.path === 'app.html')!.bytes > BUNDLE_HARD)

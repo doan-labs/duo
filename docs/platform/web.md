@@ -23,8 +23,8 @@ not change the SDK, iframe isolation or lifecycle contracts.
 
 The site is hosted on Openship as static files (decision 113); final paths for
 the simulator, docs, catalog and bundles remain open. Keep deployment URLs configurable rather than encoding
-an assumed route layout into the SDK. A separate CDN hostname is optional;
-external developer catalogs remain supported.
+an assumed route layout into the SDK. `cdn.duo.doan-labs.com` mirrors first-party immutable bytes
+without becoming a catalog or trust origin; external developer catalogs remain supported.
 
 Deployment requirements:
 
@@ -34,12 +34,12 @@ Deployment requirements:
 - Serve release bytes untransformed. Hash verification at install time requires
   the response to equal the committed bytes for every request class, including
   document navigations the edge may rewrite (analytics snippet injection and
-  similar features). The host sends `no-transform` on every release-tree
-  response for exactly this (a path header rule on the Duo project in Openship).
-- Cache immutable versioned bundles long-term where the host can limit that to
-  hits; Openship cannot, so release trees revalidate (`no-cache`) rather than
-  risk caching a 404 (decision 113). Revalidate site entry documents
-  and keep catalog freshness short (the store proposal uses 60 seconds).
+  similar features). Compression content codings are fine because the browser decodes
+  them before the downloader hashes the bytes; edge HTML rewriting is not.
+- Cache immutable versioned bundles long-term (`public, max-age=31536000, immutable`).
+  `release.json` requests carry the catalog metadata hash in the query string, so a
+  rebuilt metadata file at the same release path cannot be satisfied by an older cache
+  entry. Revalidate site entry documents and keep catalog freshness short (60 seconds).
   Publish complete artifacts before the catalog references them. An already
   open simulator does not automatically adopt newly deployed shell code.
 - Configure the desktop shell's first-party catalog URL and verify required

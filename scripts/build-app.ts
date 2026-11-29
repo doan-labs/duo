@@ -1,25 +1,15 @@
-import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdir, readdir, readFile, rename, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, readdir, rename, rm } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { documentPolicy } from '../packages/sdk/document-policy.ts'
 import { type Catalog, manifestValid, type Release, releaseId } from '../packages/sdk/manifest.ts'
 import { stylexPlugin } from '../stylex-plugin.ts'
+import { displayIcon } from './display-icon.ts'
 
 const root = resolve(import.meta.dir, '..')
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex')
 const base64Hash = (data: string) => createHash('sha256').update(data).digest('base64')
 
-async function displayIcon(source: string) {
-  const target = join(tmpdir(), `duo-icon-${crypto.randomUUID()}.webp`)
-  const args = [source, '-resize', '256x256', '-quality', '90', `webp:${target}`]
-  const converted = ['magick', 'convert'].some((command) => spawnSync(command, args, { stdio: 'ignore' }).status === 0)
-  if (!converted) throw new Error('Icon resize requires ImageMagick (magick or convert)')
-  const data = new Uint8Array(await readFile(target))
-  await rm(target, { force: true })
-  return data
-}
 const htmlAttribute = (value: string) =>
   value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')
 

@@ -81,8 +81,15 @@ catalog). Installed source identity is preserved across catalog switching.
 A catalog `index.json` lists release identities and metadata hashes. Release files live
 under `apps/<id>/<version>+<hash>/`: `release.json`, one `app.html` and a display icon.
 New builds carry `icon-256.webp`; catalogs may still point at an older release's `icon-1024.png`.
-Rebuilds that change bytes get a different identity;
+For those legacy rows the hosted build generates a derivative `/catalog/thumbs/` WebP for display;
+the immutable release folder is unchanged. Rebuilds that change bytes get a different identity;
 previous release URLs cannot be overwritten. See [manifest](manifest.md).
+
+On `duo.doan-labs.com`, release payload downloads for the first-party `/catalog/` and
+`/preinstalled/` trees try the R2 mirror at `cdn.duo.doan-labs.com` first and fall back to the
+same-origin tree. The mirror does not carry `index.json`, does not change the installed source
+origin, and gains no ability to satisfy permissioned external-catalog installs; every byte is
+still catalog- and release-hash-checked.
 
 The Store selects a compatible release using the current host SDK's full caret rule;
 kit versions do not gate it. No compatible release means a platform-version requirement,

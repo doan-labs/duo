@@ -971,8 +971,11 @@ Updates must come from the origin recorded at initial install. Legacy records wi
 provenance accept only the shell origin. A different unsigned catalog cannot take over
 an existing id and inherit its data; catalog signing remains future work.
 
-Settled: one install path, two sources. The store installs from the CDN
-(`apps/<id>/<ReleaseId>/`). The desktop bundle ships preinstalled releases
+Settled: one install path, two sources. The store installs from the catalog release tree
+(`apps/<id>/<ReleaseId>/`). On the production web host, first-party catalog and preinstalled
+payloads may be read through `cdn.duo.doan-labs.com`; that R2 hostname is only a byte mirror,
+never a separate catalog origin, and installation provenance remains the shell origin with the
+same-origin tree as fallback. The desktop bundle ships preinstalled releases
 under its own assets and installs them on first boot, offline. The web
 deployment serves the same files under `/preinstalled/` but does not download
 them at boot: opening a bundled app's scene installs or updates it through the
@@ -989,7 +992,7 @@ Under the app lock:
 
 ```
 GET pressed
-  1. fetch release.json (same-origin redirects followed, ≤ 64 KiB)
+  1. fetch release.json (redirects pinned to the requested origin, ≤ 64 KiB)
      sha256 equals index entry                                   mismatch → discard, GET
   2. validate: id matches, version strict semver, files are bare names, bytes bounded,
      compatible(HOST_SDK, build.sdk)                               fail → reason in the row
