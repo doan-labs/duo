@@ -1,7 +1,7 @@
 // The site's one copy of the mirror origin (the shell keeps its own in runtime/cdn.ts).
 export const CDN_ORIGIN = 'https://cdn.duo.doan-labs.com'
-// The shell's stall limit (packages/shell/runtime/cdn.ts, STALL_MS), kept in step.
-const STALL_MS = 10_000
+// The shell's stall limit (packages/shell/runtime/cdn.ts, STALL_MS); cdn.test.ts there keeps them in step.
+export const STALL_MS = 10_000
 
 const hex = async (bytes: Uint8Array<ArrayBuffer>) =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((n) => n.toString(16).padStart(2, '0')).join('')

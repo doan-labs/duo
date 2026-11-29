@@ -101,6 +101,8 @@ export async function seedPreinstalled() {
  */
 export async function ensurePreinstalled(id: string) {
   const installed = await getInstalled(id)
+  // A Store or dev install is never a bundled update target, so it costs no index fetch.
+  if (installed && (installed.source ?? location.origin) !== location.origin) return
   // An update check runs on every launch of every installed app, so it skips ids the index does
   // not bundle. Both paths respect the failure cooldown: a first install just after a failed index
   // fetch fails at once instead of waiting out a second timeout.
@@ -112,7 +114,6 @@ export async function ensurePreinstalled(id: string) {
     // Keyed on what is installed too: a decline only holds against the release it lost to.
     const decision = `${id}@${installed?.current ?? ''}+${installed?.candidate ?? ''}>${bundled?.release.release}`
     if (!bundled || declined.has(decision)) return
-    if (installed && (installed.source ?? location.origin) !== location.origin) return
     // A same-origin install of a bundled id is a system row whichever path brought its bytes.
     if (installed && !marked.has(id) && (await markSeeded(id))) marked.add(id)
     if (

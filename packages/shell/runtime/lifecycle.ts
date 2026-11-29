@@ -124,9 +124,9 @@ export async function migrateNotes(id: string) {
 /**
  * Records that a same-origin install is a bundled app, so its system-row status (no Remove)
  * survives an unreachable bundled index. Seeding writes the same mark; this covers releases
- * that arrived through the Store or matched the bundled release without being seeded.
+ * that arrived through the Store or matched the bundled release without being seeded. Returns
+ * whether the id now carries the mark: false for a missing, removing or foreign install.
  */
-/** Whether the id now carries the mark: false for a missing, removing or foreign install. */
 export async function markSeeded(id: string) {
   const outcome = await appLock(id, () =>
     transaction(['installed', 'marks'], 'readwrite', async (tx) => {
