@@ -40,6 +40,9 @@ export async function builderAsset(path: string, sha256: string, size: number) {
     // and the origin, the last source, keeps the whole compile budget it had before the mirror.
     const stop = new AbortController()
     const mirror = i < urls.length - 1
+    // A mirror that trickles also gives way after 20 s in total, leaving the origin most of the
+    // 45 s compile budget instead of failing the compile on the mirror's account.
+    const budget = mirror ? setTimeout(() => stop.abort(), 20000) : undefined
     let timer: ReturnType<typeof setTimeout> | undefined
     const progress = () => {
       clearTimeout(timer)
@@ -55,6 +58,7 @@ export async function builderAsset(path: string, sha256: string, size: number) {
       // The next source decides; only running out of them is an error.
     } finally {
       clearTimeout(timer)
+      clearTimeout(budget)
     }
   }
   throw new Error('Compiler assets unavailable. Reload the page.')

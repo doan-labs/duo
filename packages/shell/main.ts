@@ -137,15 +137,19 @@ const preloaded = document.querySelector<HTMLLinkElement>('link[rel="preload"][a
 const first = new URL(fromMirror ? MODEL_MIRROR : MODEL_ORIGIN, location.href).href
 if (preloaded !== first) console.warn(`index.html preloads ${preloaded} but the model loads ${first}`)
 /**
- * Only the document comes from the mirror. three.js loads the textures it names as plain
- * `Image`s with no CORS mode, so mirror textures would taint WebGL; they resolve against the
- * origin's `/model/` instead (1.8 MB beside the 3.6 MB document). Fetched here rather than by the
- * loader so a stall aborts the request instead of abandoning it. Default credentials match the
- * `crossorigin=anonymous` preload, so the preloaded response is reused.
+ * Only the document comes from the mirror. The loader fetches the textures it names through its
+ * image pipeline, which has no stall bound and resolves a failed image as untextured, so they
+ * resolve against the origin's `/model/` (1.8 MB beside the 3.6 MB document) where nothing needs
+ * a fallback. Fetched here rather than by the loader so a stall aborts the request instead of
+ * abandoning it, with a total budget and a size cap like release downloads. Default credentials
+ * match the `crossorigin=anonymous` preload, so the preloaded response is reused.
  */
+const MODEL_CAP = 16 * 1024 * 1024
 async function mirrorModel() {
   const stop = new AbortController()
   let timer = setTimeout(() => stop.abort(), STALL_MS)
+  // Two minutes in total (about 30 KB/s for the 3.6 MB document); past that the origin takes over.
+  const budget = setTimeout(() => stop.abort(), 120000)
   try {
     const response = await fetch(MODEL_MIRROR, { signal: stop.signal })
     if (!response.ok || !response.body) throw new Error(`Model mirror answered ${response.status}`)
@@ -159,6 +163,7 @@ async function mirrorModel() {
       if (done) break
       chunks.push(value)
       size += value.length
+      if (size > MODEL_CAP) throw new Error('Model mirror sent more than the model')
     }
     const buffer = new Uint8Array(size)
     let offset = 0
@@ -171,6 +176,9 @@ async function mirrorModel() {
     })
   } finally {
     clearTimeout(timer)
+    clearTimeout(budget)
+    // Ends a body abandoned past the cap; a no-op once it has finished.
+    stop.abort()
   }
 }
 const modelLoad = (async () => {

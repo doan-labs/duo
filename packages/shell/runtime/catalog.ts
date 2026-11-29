@@ -4,10 +4,10 @@ import { PERMISSIONS } from '../../sdk/permissions.ts'
 import { PREVIEW_FEATURES } from '../../sdk/preview-features.ts'
 import type { Store, StoreRow, StoreState } from '../../sdk/store.ts'
 import { cdnMirror } from './cdn.ts'
-import { allInstalled, changes, getRelease, seededApps } from './database.ts'
+import { allInstalled, changes, getInstalled, getRelease, seededApps } from './database.ts'
 import { development, removeDevelopment } from './development.ts'
-import { install, restore, retry, uninstall } from './lifecycle.ts'
-import { bundledIndex, settledIndex } from './preinstalled.ts'
+import { install, markSeeded, restore, retry, uninstall } from './lifecycle.ts'
+import { bundledIndex, indexLoaded, settledIndex } from './preinstalled.ts'
 import { boundedFetch } from './releases.ts'
 
 let catalog: Catalog = { apps: {} }
@@ -82,9 +82,12 @@ async function sync() {
   // Never waits on the bundled index: sync runs on every progress tick and must not hold the
   // Store's first paint. Rows relabel when it lands (startCatalog), and installs it missed are
   // marked then (preinstalled.ts).
-  const bundled = settledIndex() ?? new Map()
+  const bundled = settledIndex()
+  // Removal deletes the app's data, so while the index is unknown every same-origin row counts
+  // as a system row: Remove appears once the index proves an app is not bundled.
   const system = (id: string, current?: { source?: string }) =>
-    (!current || (current.source ?? location.origin) === location.origin) && (seeded.has(id) || bundled.has(id))
+    (!current || (current.source ?? location.origin) === location.origin) &&
+    (seeded.has(id) || !bundled || bundled.has(id))
   const local: StoreRow[] = []
   for (const app of installed) {
     if (app.state === 'removing' || catalog.apps[app.id]) continue
@@ -259,18 +262,32 @@ export const store: Store = {
       progress.set(id, 0)
       await sync()
       const base = releaseBase(source, id, release.release)
+      const system = !!settledIndex()?.has(id)
       await install(id, base.mirror, release, {
         fallbackBase: base.fallback,
         trustedMirror: base.fallback !== undefined,
         // A Store GET of a bundled app is the same system row as a first-open install.
-        system: !!settledIndex()?.has(id),
+        system,
         progress: (value) => {
           progress.set(id, value)
           void sync()
         }
       })
+      // The index can land during the download, after its healing pass has looked for this row.
+      if (!system && settledIndex()?.has(id)) await markSeeded(id)
     }),
-  remove: (id) => action(id, () => (development.has(id) ? removeDevelopment(id) : uninstall(id))),
+  remove: (id) =>
+    action(id, async () => {
+      if (development.has(id)) return removeDevelopment(id)
+      // The row a stale view offered Remove on may be a system row after all: decide on fresh data.
+      const index = settledIndex() ?? (await bundledIndex())
+      if (!index) throw new Error("Couldn't check this app. Try again in a moment.")
+      const installed = await getInstalled(id)
+      const sameOrigin = (installed?.source ?? location.origin) === location.origin
+      if (sameOrigin && (index.has(id) || (await seededApps()).has(id)))
+        throw new Error('Preinstalled apps stay on iPhone Duo')
+      await uninstall(id)
+    }),
   retry: (id) =>
     action(id, async () => {
       if (!PREVIEW_FEATURES.stageUpdates) throw new Error('Update retry is deferred at the MVP gate')
@@ -286,6 +303,8 @@ export function startCatalog() {
     void sync().catch(() => {})
   })
   void store.refresh()
-  void bundledIndex().then((index) => index && sync().catch(() => {}))
+  indexLoaded.addEventListener('load', () => {
+    void sync().catch(() => {})
+  })
   // Catalog refresh is explicit at the MVP gate; no background update discovery.
 }

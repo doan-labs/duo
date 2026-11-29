@@ -125,9 +125,9 @@ class R2:
         return self.request("PUT", key, data, headers).status
 
     def stored_headers(self, key: str):
-        """The object's stored Cache-Control and Content-Type; the listing reports neither reliably."""
+        """The object's stored Cache-Control, Content-Type and Content-Encoding (the listing lacks them)."""
         headers = self.request("HEAD", key).headers
-        return headers.get("cache-control"), headers.get("content-type")
+        return headers.get("cache-control"), headers.get("content-type"), headers.get("content-encoding")
 
     def request(self, method: str, key: str, data: bytes = b"", extra=None):
         payload = hashlib.sha256(data).hexdigest()
@@ -169,7 +169,7 @@ def main():
             return retried(lambda: r2.stored_headers(key))
         except urllib.error.HTTPError as error:
             if error.code == 404:
-                return None, None
+                return None, None, None
             raise
 
     uploads = []
@@ -203,12 +203,12 @@ def main():
         return " ".join((value or "").lower().replace(" ", "").split(","))
 
     def current(item):
-        key, _, content_type, _ = item
+        key, _, content_type, encoding = item
         stored = stored_headers(key)
-        return [normal(v) for v in stored] == [normal(cache_control(key)), normal(content_type)]
+        return [normal(v) for v in stored] == [normal(cache_control(key)), normal(content_type), normal(encoding)]
 
-    # Every unchanged object's stored Cache-Control and Content-Type are checked (a HEAD each),
-    # so headers set by an earlier upload are corrected once and then left alone.
+    # Every unchanged object's stored Cache-Control, Content-Type and Content-Encoding are checked
+    # (a HEAD each), so headers set by an earlier upload are corrected once and then left alone.
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         uploads += [item for item, ok in zip(unchanged, pool.map(current, unchanged)) if not ok]
 

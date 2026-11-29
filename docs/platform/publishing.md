@@ -18,8 +18,10 @@ blog media and thumbnail bytes to the public R2 bucket. Only release folders and
 whose keys name their content, are uploaded as `immutable`; blog media, the model and thumbnails
 can change under one key and revalidate daily. The Cloudflare credentials reach only that upload
 step, never the build that decodes community icons. The shell still reads catalog indexes from the
-origin and treats the mirror only as hash-checked byte storage with the origin as fallback; the
-browser builder checks its compiler files against digests recorded at build time the same way.
+origin and treats the mirror only as byte storage with the origin as fallback: release files are
+hash-checked, the browser builder checks its compiler files against digests recorded at build
+time, and display data (model, icons, thumbnails, blog media) is the unhashed exception that
+decision 118 accepts.
 
 ## Submission contract
 

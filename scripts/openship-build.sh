@@ -22,8 +22,8 @@ python3 -m venv /tmp/usd
 # The site build runs the shell build itself (packages/web/scripts/simulator.ts).
 (cd packages/web && bun run build)
 # The mirror is a cache: every reader falls back to this site's own copy, so a failed upload
-# warns instead of blocking the deploy. The model goes up last, so a partial run never leaves it
-# pointing at missing textures.
+# warns instead of blocking the deploy. Only the model document is mirrored; its textures stay
+# on this site (packages/shell/main.ts).
 CLOUDFLARE_ACCOUNT_ID="$cdn_account" CLOUDFLARE_API_TOKEN="$cdn_token" python3 scripts/upload-cdn.py ||
   echo "cdn: mirror upload failed; the site serves its own copies until the next deploy" >&2
 chown -R 1000:1000 packages/web/dist/client

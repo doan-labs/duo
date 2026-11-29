@@ -45,7 +45,12 @@ async function published(path: string, origin = publishedOrigin()) {
 }
 
 /** Parsed published JSON, refusing a body whose shape the reuse checks cannot read. */
-function publishedShape<T>(path: string, bytes: Uint8Array, ok: (value: Record<string, unknown>) => boolean): T {
+function publishedShape<T>(
+  path: string,
+  bytes: Uint8Array,
+  ok: (value: Record<string, unknown>) => boolean,
+  origin = publishedOrigin()
+): T {
   let value: unknown
   try {
     value = JSON.parse(new TextDecoder().decode(bytes))
@@ -53,7 +58,7 @@ function publishedShape<T>(path: string, bytes: Uint8Array, ok: (value: Record<s
     value = undefined
   }
   if (!value || typeof value !== 'object' || !ok(value as Record<string, unknown>))
-    throw new Error(`cannot check ${publishedOrigin()}/preinstalled/${path}: not the expected JSON`)
+    throw new Error(`cannot check ${origin}/preinstalled/${path}: not the expected JSON`)
   return value as T
 }
 const releaseShape = (v: Record<string, unknown>) =>
@@ -68,10 +73,15 @@ async function publishedRelease(release: Release) {
   // A deploy that filled the mirror but never published the site leaves this identity only on the
   // mirror, where its key is immutable: reusing that copy keeps the two from diverging for good.
   const mirror = process.env.DUO_PUBLISHED_MIRROR?.replace(/\/+$/, '')
-  const bytes = (await published(path)) ?? (mirror ? await published(path, mirror) : undefined)
+  let source = publishedOrigin()
+  let bytes = await published(path)
+  if (!bytes && mirror) {
+    source = mirror
+    bytes = await published(path, mirror)
+  }
   if (!bytes) return undefined
   const text = new TextDecoder().decode(bytes)
-  const live = publishedShape<Release>(path, bytes, releaseShape)
+  const live = publishedShape<Release>(path, bytes, releaseShape, source)
   // The identity (version and payload hash) names one immutable object. Same payload, same
   // metadata, whatever the commit, toolchain or manifest prose now says: only a version bump or
   // new bytes publish new metadata, as the catalog publisher already requires.
@@ -86,6 +96,18 @@ async function publishedRelease(release: Release) {
   if (JSON.stringify(live.manifest.permissions ?? []) !== JSON.stringify(release.manifest.permissions ?? []))
     throw new Error(`${name}: permissions changed without a version bump`)
   const prose = (r: Release) => JSON.stringify({ ...r, build: { ...r.build, at: '', commit: '' } })
+  if (source !== publishedOrigin()) {
+    // The mirror is a cache, not a source of truth: whoever can write the bucket must not choose a
+    // release's name, toolchain or grants. Its copy is kept only when it says exactly what this
+    // build says, apart from a build time that is not in the future and a commit; otherwise this
+    // build stamps afresh and the upload reports the conflicting key (readers fall back to the origin).
+    const at = Date.parse(live.build?.at)
+    if (prose(live) !== prose(release) || !(at > 0 && at <= Date.now())) {
+      console.warn(`${name}: the mirror's release.json differs from this build; not reused`)
+      return undefined
+    }
+    return { text, release: live }
+  }
   if (prose(live) !== prose(release))
     console.warn(`${name}: metadata changed without a version bump; kept the published release`)
   return { text, release: live }
@@ -104,7 +126,11 @@ async function publishedIcon(id: string, version: string, pageSha256: string) {
   publishedIndex ??= published('index.json').then((bytes) =>
     bytes ? publishedShape<Catalog>('index.json', bytes, (v) => !!v.apps && typeof v.apps === 'object') : undefined
   )
-  const index = await publishedIndex
+  // Only a good answer is shared: a failed check is retried by the next app, not replayed.
+  const index = await publishedIndex.catch((error) => {
+    publishedIndex = undefined
+    throw error
+  })
   const releases = index?.apps[id]?.releases ?? []
   if (!Array.isArray(releases)) throw new Error(`cannot check the published index: ${id} has no release list`)
   for (const { release } of releases) {

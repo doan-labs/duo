@@ -126,19 +126,21 @@ export async function migrateNotes(id: string) {
  * survives an unreachable bundled index. Seeding writes the same mark; this covers releases
  * that arrived through the Store or matched the bundled release without being seeded.
  */
+/** Whether the id now carries the mark: false for a missing, removing or foreign install. */
 export async function markSeeded(id: string) {
-  const wrote = await appLock(id, () =>
+  const outcome = await appLock(id, () =>
     transaction(['installed', 'marks'], 'readwrite', async (tx) => {
       const app = await read<Installed>(tx, 'installed', id)
-      if (!app || app.state === 'removing' || (app.source ?? location.origin) !== location.origin) return false
+      if (!app || app.state === 'removing' || (app.source ?? location.origin) !== location.origin) return 'none'
       const mark = (await read<{ seeded?: boolean }>(tx, 'marks', id)) ?? {}
-      if (mark.seeded) return false
+      if (mark.seeded) return 'held'
       await put(tx, 'marks', id, { ...mark, seeded: true })
-      return true
+      return 'wrote'
     })
   )
   // The Store and Settings re-read system rows on a change; a healed mark must reach them.
-  if (wrote) broadcast({ id })
+  if (outcome === 'wrote') broadcast({ id })
+  return outcome !== 'none'
 }
 export async function install(
   id: string,

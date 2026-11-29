@@ -6,7 +6,7 @@ import { startCatalog } from './catalog.ts'
 import { allInstalled, changes, getInstalled, getRelease, listenDatabase } from './database.ts'
 import { development, loadDevelopment } from './development.ts'
 import { reconcile, startLifecycle } from './lifecycle.ts'
-import { bundledIndex, seedPreinstalled, settledIndex } from './preinstalled.ts'
+import { bundledIndex, indexLoaded, seedPreinstalled, settledIndex } from './preinstalled.ts'
 import { startWidgets } from './widgets.tsx'
 
 let revision = 0
@@ -92,10 +92,12 @@ export function bootRegistry() {
     // retries it on demand, so boot starts it and paints without it; the grid refreshes when it
     // lands. The desktop seeds from its own bundle.
     if (isDesktop) await seedPreinstalled()
-    else
-      void bundledIndex().then((index) => {
-        if (index) void refreshRegistry().catch(() => {})
+    else {
+      indexLoaded.addEventListener('load', () => {
+        void refreshRegistry().catch(() => {})
       })
+      void bundledIndex()
+    }
     const dev = new URLSearchParams(location.search).get('dev')
     if (dev) {
       if (!PREVIEW_FEATURES.developmentLoader)

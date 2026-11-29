@@ -16,6 +16,12 @@ const declined = new Set<string>()
 // Ids whose seeded mark this tab already wrote or confirmed.
 const marked = new Set<string>()
 
+/**
+ * Fires when the index first loads, whichever caller asked: the grid prunes and the Store and
+ * Settings decide which rows are system rows only once it is known.
+ */
+export const indexLoaded = new EventTarget()
+
 /** The catalog of sandbox apps bundled with the shell. Bytes download on first launch, not at boot. */
 export function loadPreinstalled() {
   if (loading) return loading
@@ -35,6 +41,7 @@ export function loadPreinstalled() {
     }
     settled = bundled
     void markBundledInstalls(bundled).catch(() => {})
+    indexLoaded.dispatchEvent(new Event('load'))
     return bundled
   })()
   loading = load
@@ -69,8 +76,7 @@ async function markBundledInstalls(index: Map<string, Bundled>) {
       const installed = await getInstalled(id)
       if (!installed || installed.state === 'removing' || (installed.source ?? location.origin) !== location.origin)
         continue
-      await markSeeded(id)
-      marked.add(id)
+      if (await markSeeded(id)) marked.add(id)
     } catch (error) {
       console.warn(`Could not mark bundled ${id} as a system app`, error)
     }
@@ -107,10 +113,7 @@ export async function ensurePreinstalled(id: string) {
     if (!bundled || declined.has(decision)) return
     if (installed && (installed.source ?? location.origin) !== location.origin) return
     // A same-origin install of a bundled id is a system row whichever path brought its bytes.
-    if (installed && !marked.has(id)) {
-      await markSeeded(id)
-      marked.add(id)
-    }
+    if (installed && !marked.has(id) && (await markSeeded(id))) marked.add(id)
     if (
       installed &&
       [installed.current, installed.candidate, installed.failedVersion].includes(bundled.release.release)

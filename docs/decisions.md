@@ -2148,8 +2148,10 @@ System rows. Any same-origin install of a bundled id, by first open or Store GET
 keep withholding Remove when the bundled index cannot be fetched, and no interrupted install
 leaves a removable bundled row. A Store GET made while the index is unreachable cannot tell
 that the id is bundled; whenever the index next loads, the shell marks every same-origin
-install of a bundled id, so that row is removable only until then. Removing it in that
-window costs nothing lasting: a bundled app installs again on its next open (decision 116).
+install of a bundled id. Removal deletes an app's data, which reinstalling does not bring
+back, so until the index is known every same-origin row is shown as a system row (no Remove
+in the Store or Settings), and a removal re-checks the index and the marks before it starts,
+refusing when either is unknown or names the app as bundled.
 A launch of an installed app checks for a bundled update only when the index lists the id,
 and respects the 30-second failure cooldown.
 
@@ -2166,17 +2168,19 @@ headers by status, so they stay `no-cache, no-transform` (decision 113) and the 
 cache lives only on the mirror. Production builds no longer emit source maps, which were
 deployed with every build and never used by readers. The builder verifies its compiler
 files against the sizes and digests recorded at build time, reading no more than that size,
-before using mirror bytes; it leaves the mirror only when it stops sending for 10 seconds,
-and the origin read keeps the whole compile budget. The model and the Store's icons are
+before using mirror bytes; it leaves the mirror when it stops sending for 10 seconds or has
+taken 20 seconds in total, so the origin read keeps most of the compile budget. The model and the Store's icons are
 display data, not code: they load from the mirror without a digest, with the same trust as
 the origin copy. The cost is accepted and named: whoever can write the bucket can swap a
 Store icon (an `<img>`, never code; the app it advertises still installs by hash) or the
 model's look until the next deploy. Only the 3.6 MB model document comes from the mirror.
-three.js loads the textures it names as plain images without CORS mode, which would taint
-WebGL from another origin, so the shell fetches the document itself and parses it against
-the origin's `/model/`: the 1.8 MB of textures always load same-origin, exactly as before
-this decision. The shell's own fetch aborts after 10 seconds without a byte and falls back
-to the origin, so a stalled mirror is cancelled, not left downloading beside the fallback,
+three.js loads the textures it names through its image pipeline, which has no stall bound and
+resolves a failed image as an untextured material rather than an error, so nothing could fall
+back from a bad mirror texture. The shell therefore fetches the document itself and parses it
+against the origin's `/model/`: the 1.8 MB of textures always load same-origin, exactly as
+before this decision. The shell's own fetch aborts after 10 seconds without a byte, after
+two minutes in total or past 16 MB, and falls back to the origin, so a stalled mirror is cancelled,
+not left downloading beside the fallback,
 and its default credentials match the `crossorigin=anonymous` preload in `index.html`,
 which preloads whichever of the two URLs `main.ts` loads first. A failed mirror image in the
 shell document falls back to the origin path. Release downloads also carry a total budget
@@ -2186,7 +2190,11 @@ failed upload warns without failing the deploy, since every reader has the origi
 until the next deploy each reader then spends one failed mirror request per file before it.
 A deploy that uploads but never publishes leaves new release metadata only on the mirror, so
 the next build reuses a release found there (`DUO_PUBLISHED_MIRROR`) when the origin has none,
-and the immutable mirror key and the origin never diverge. Metadata reuse is first-party
+and the immutable mirror key and the origin never diverge. The mirror is not trusted for it:
+its copy is kept only when it matches this build in everything but the build time (which may
+not lie in the future) and commit, so a bucket writer cannot choose a release's name,
+toolchain or grants; any other copy is ignored, the build stamps afresh, and the upload lists
+the key as a conflict that readers resolve by falling back to the origin. Metadata reuse is first-party
 only: it reads `/preinstalled/`; community releases keep their identity through the catalog
 publisher's provenance checks instead. The bucket must allow
 cross-origin GET from the site (it does today); without that, every mirror read falls back
