@@ -375,7 +375,7 @@ async function finishRemoval(id: string) {
   await appLock(id, () =>
     transaction([...STORES], 'readwrite', async (tx) => {
       const app = await read<Installed>(tx, 'installed', id)
-      if (!app || app.state !== 'removing' || (await freshLeases(tx, id))) return
+      if (app?.state !== 'removing' || (await freshLeases(tx, id))) return
       const releases = (await result(tx.objectStore('releases').getAll())) as StoredRelease[]
       for (const bundle of releases)
         if (bundle.release.manifest.id === id) tx.objectStore('releases').delete(releaseId(bundle.release))

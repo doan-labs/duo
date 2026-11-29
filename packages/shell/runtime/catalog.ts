@@ -1,5 +1,5 @@
 import { supports } from '../../sdk/compat.ts'
-import { type Catalog, networkOrigin, record, releaseId } from '../../sdk/manifest.ts'
+import { type Catalog, networkOrigin, releaseId } from '../../sdk/manifest.ts'
 import { PERMISSIONS } from '../../sdk/permissions.ts'
 import { PREVIEW_FEATURES } from '../../sdk/preview-features.ts'
 import type { Store, StoreRow, StoreState } from '../../sdk/store.ts'
