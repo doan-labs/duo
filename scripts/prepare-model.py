@@ -35,7 +35,7 @@ with ZipFile(model) as archive:
         if suffix not in {".png", ".jpg", ".jpeg", ".avif"}:
             continue
         data = archive.read(name)
-        if suffix == ".png" and Image is not None:
+        if suffix in {".png", ".jpg", ".jpeg"} and Image is not None:
             target = textures / f"{Path(name).stem}.webp"
             with Image.open(BytesIO(data)) as image:
                 image.save(target, "WEBP", quality=90, method=6)
@@ -53,7 +53,7 @@ for prim in flattened.Traverse():
             # Flattening resolves USDZ references to package paths; use local texture paths for the browser.
             filename = Path(value.path.split("[")[-1].rstrip("]")).name
             webp = f"{Path(filename).stem}.webp"
-            if filename.lower().endswith(".png") and (textures / webp).exists():
+            if filename.lower().endswith((".png", ".jpg", ".jpeg")) and (textures / webp).exists():
                 filename = webp
             attribute.Set(Sdf.AssetPath(f"textures/{filename}"))
 flattened.GetRootLayer().Export(str(assets / "iPhone_Duo_Render.usdc"))

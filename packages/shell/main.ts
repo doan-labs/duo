@@ -131,7 +131,7 @@ const cdn = !isDesktop && location.hostname === 'duo.doan-labs.com' ? 'https://c
 const modelLoad = (async () => {
   if (cdn) {
     try {
-      return await new USDLoader().loadAsync(`${cdn}/model/iPhone_Duo_Render.usdc`)
+      return await new USDLoader().loadAsync(`${cdn}/model/v2/iPhone_Duo_Render.usdc`)
     } catch {
       // The origin copy remains the deployment fallback while the CDN custom hostname provisions.
     }
