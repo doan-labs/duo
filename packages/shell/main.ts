@@ -17,7 +17,7 @@ import { os } from './os.tsx'
 import { startBuilderPreview } from './runtime/builder-preview.ts'
 import { CDN_ORIGIN, cdnMirror, mirrorImageFallback, STALL_MS } from './runtime/cdn.ts'
 import { updateDisplays } from './runtime/display.ts'
-import { pinnedTexture } from './runtime/model-texture.ts'
+import { pinnedTexture, REFUSED } from './runtime/model-texture.ts'
 import { subscribeWidgets, widgetSnapshot } from './runtime/widgets.tsx'
 import { screen } from './screen.ts'
 import foldGlsl from './shaders/fold.ts'
@@ -179,7 +179,16 @@ async function mirrorModel() {
     }
     // The unverified document cannot send the page to another host for its textures.
     const pinned = new THREE.LoadingManager()
-    pinned.setURLModifier((url) => pinnedTexture(url, location.origin))
+    let warned = false
+    pinned.setURLModifier((url) => {
+      const pinnedUrl = pinnedTexture(url, location.origin)
+      // Once per parse, and loud: the refused material renders untextured.
+      if (pinnedUrl === REFUSED && !warned) {
+        warned = true
+        console.warn(`Model texture ${url} is outside /model/; refused (and any others like it)`)
+      }
+      return pinnedUrl
+    })
     return await new Promise<THREE.Group>((resolve, reject) => {
       new USDLoader(pinned).parse(buffer.buffer, '/model/', resolve, reject)
     })

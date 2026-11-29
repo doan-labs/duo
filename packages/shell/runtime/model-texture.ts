@@ -7,6 +7,8 @@
  * Applied as a LoadingManager URL modifier: in three 0.187 every USD texture loads through
  * ImageLoader, which calls `manager.resolveURL` first.
  */
+export const REFUSED = 'data:,'
+
 export function pinnedTexture(url: string, origin: string) {
   if (url.startsWith('blob:')) return url
   try {
@@ -15,7 +17,5 @@ export function pinnedTexture(url: string, origin: string) {
   } catch {
     /* A malformed path is refused like a foreign one. */
   }
-  // Loud, since the material then renders untextured.
-  console.warn(`Model texture ${url} is outside /model/; not loaded`)
-  return 'data:,'
+  return REFUSED
 }

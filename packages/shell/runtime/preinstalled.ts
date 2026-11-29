@@ -149,7 +149,7 @@ async function ensureOnce(id: string) {
     // Another tab's first install committed while this one downloaded: the app is there to open.
     if (!installed && error instanceof PlatformError && error.code === 'E_STALE') {
       const now = await getInstalled(id)
-      if (now && now.state !== 'removing') return
+      if (now && now.state !== 'removing' && (now.source ?? location.origin) === location.origin) return
     }
     if (!installed || installed.state === 'removing') throw error
     // Not surfaced in the UI: the installed release runs, and the next open tries again. This
