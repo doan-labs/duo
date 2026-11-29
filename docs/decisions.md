@@ -2175,8 +2175,8 @@ the origin copy. The cost is accepted and named: whoever can write the bucket ca
 Store icon (an `<img>`, never code; the app it advertises still installs by hash) or the
 model's look until the next deploy. The same writer could also serve an oversized or
 hostile image body: an `<img>` has no size cap, so that is an availability risk to the Store
-page (bandwidth, decode memory), held by the browser's image sandbox and bounded by the
-model's 16 MB cap; content-addressed display keys with recorded sizes would close it and are
+page (bandwidth, decode memory), contained by the browser's image decoder but not
+capped by the shell; content-addressed display keys with recorded sizes would close it and are
 deferred. Only the 3.6 MB model document comes from the mirror.
 three.js loads the textures it names through its image pipeline, which has no stall bound and
 resolves a failed image as an untextured material rather than an error, so nothing could fall
