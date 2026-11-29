@@ -183,7 +183,10 @@ async function mirrorModel() {
     let firstRefused = ''
     pinned.setURLModifier((url) => {
       const pinnedUrl = pinnedTexture(url, location.origin)
-      if (pinnedUrl === REFUSED && !refused++) firstRefused = url
+      if (pinnedUrl === REFUSED) {
+        if (refused === 0) firstRefused = url
+        refused++
+      }
       return pinnedUrl
     })
     try {

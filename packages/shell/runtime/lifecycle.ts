@@ -12,6 +12,7 @@ import {
   getInstalled,
   getRelease,
   type Installed,
+  type Mark,
   type Meta,
   put,
   range,
@@ -95,7 +96,7 @@ export async function migrateNotes(id: string) {
   if (!installed || (installed.source ?? location.origin) !== location.origin) return
   const imported = await transaction(['installed', 'appdata', 'meta', 'legacy', 'marks'], 'readwrite', async (tx) => {
     await authority(tx, id, installed.generation, true)
-    const mark = (await read<{ seeded?: true; migrated?: true }>(tx, 'marks', id)) ?? {}
+    const mark = (await read<Mark>(tx, 'marks', id)) ?? {}
     if (mark.migrated) return false
     let used = 0
     for (const [key, value] of legacy) {
@@ -132,7 +133,7 @@ export async function markSeeded(id: string) {
     transaction(['installed', 'marks'], 'readwrite', async (tx) => {
       const app = await read<Installed>(tx, 'installed', id)
       if (!app || app.state === 'removing' || (app.source ?? location.origin) !== location.origin) return 'none'
-      const mark = (await read<{ seeded?: boolean }>(tx, 'marks', id)) ?? {}
+      const mark = (await read<Mark>(tx, 'marks', id)) ?? {}
       if (mark.seeded) return 'held'
       await put(tx, 'marks', id, { ...mark, seeded: true })
       return 'wrote'
@@ -166,11 +167,7 @@ export async function install(
   const [old, seeded] = await transaction(
     ['installed', 'marks'],
     'readonly',
-    async (tx) =>
-      [
-        await read<Installed>(tx, 'installed', id),
-        await read<{ seeded?: boolean; generation?: number }>(tx, 'marks', id)
-      ] as const
+    async (tx) => [await read<Installed>(tx, 'installed', id), await read<Mark>(tx, 'marks', id)] as const
   )
   const mirror = options.trustedMirror === true && firstPartyMirror(base)
   const source = mirror ? location.origin : new URL(base, location.href).origin
@@ -229,17 +226,14 @@ export async function install(
       // install bumps the mark's generation, which survives the removal, so a moved one is stale
       // and a removed app is never brought back by a download that started before it. Row and
       // mark were read in one transaction, so no install can fall between them.
-      if (
-        !current &&
-        ((await read<{ generation?: number }>(tx, 'marks', id))?.generation ?? 0) !== (seeded?.generation ?? 0)
-      )
+      if (!current && ((await read<Mark>(tx, 'marks', id))?.generation ?? 0) !== (seeded?.generation ?? 0))
         throw new PlatformError('E_STALE', CHANGED)
       const collision = await read<StoredRelease>(tx, 'releases', next)
       if (collision && collision.release.manifest.id !== id)
         throw new PlatformError('E_STORAGE', 'Release identity collision')
       await put(tx, 'releases', next, bundle)
       if (!current) {
-        const mark = (await read<{ generation?: number }>(tx, 'marks', id)) ?? {}
+        const mark = (await read<Mark>(tx, 'marks', id)) ?? {}
         const generation = (mark.generation ?? 0) + 1
         await put(tx, 'marks', id, { ...mark, generation })
         await put(tx, 'installed', id, {
@@ -254,7 +248,7 @@ export async function install(
       } else if (current.current !== next && current.failedVersion !== next)
         await put(tx, 'installed', id, { ...current, candidate: next, failedVersion: undefined })
       if (options.seeded || (options.system && source === location.origin))
-        await put(tx, 'marks', id, { ...(await read<object>(tx, 'marks', id)), seeded: true })
+        await put(tx, 'marks', id, { ...(await read<Mark>(tx, 'marks', id)), seeded: true } satisfies Mark)
     })
     await migrateNotes(id)
     broadcast({ id })
@@ -366,7 +360,11 @@ export async function uninstall(id: string) {
       if (app.state !== 'removing') {
         app.state = 'removing'
         app.generation++
-        await put(tx, 'marks', id, { ...(await read<object>(tx, 'marks', id)), generation: app.generation })
+        // `installed` scope covers `marks` (database.ts transaction).
+        await put(tx, 'marks', id, {
+          ...(await read<Mark>(tx, 'marks', id)),
+          generation: app.generation
+        } satisfies Mark)
         await put(tx, 'installed', id, app)
       }
     })

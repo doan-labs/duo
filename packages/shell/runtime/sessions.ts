@@ -208,6 +208,8 @@ export async function session(id: string, arg?: string, force = false) {
           // "Needs a newer platform" is actionable and stays. A raw fetch or hash error means
           // nothing on the sheet; that detail stays in the console.
           if (error instanceof Error && error.message === REQUIRES_PLATFORM) throw error
+          // A lost race with another tab is not a connection problem; its own message says so.
+          if (error instanceof PlatformError && error.code === 'E_STALE') throw error
           throw new PlatformError('E_STORAGE', "Couldn't download this app. Check the connection and try again.")
         })
       const app = await launchAttempt(id, force)
