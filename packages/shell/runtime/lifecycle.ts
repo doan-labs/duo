@@ -9,6 +9,7 @@ import {
   type Checkpoint,
   entries,
   getInstalled,
+  getRelease,
   type Installed,
   type Meta,
   put,
@@ -138,6 +139,11 @@ export async function install(
     if (options.seeded && seeded?.seeded && (!listed || old?.current === listed.release)) return
     const bundle = await download(base, id, listed, options.progress)
     const next = releaseId(bundle.release)
+    if (options.seeded && old && old.current !== next) {
+      const current = await getRelease(old.current)
+      // A stale tab must not turn its older bundled catalog into a downgrade.
+      if (current && current.release.build.at >= bundle.release.build.at) return
+    }
     await transaction(['installed', 'releases', 'marks'], 'readwrite', async (tx) => {
       const current = await read<Installed>(tx, 'installed', id)
       if (current?.generation !== old?.generation || current?.state === 'removing') throw new PlatformError('E_STALE')
