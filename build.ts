@@ -13,6 +13,11 @@ const { plugin, css } = stylexPlugin(false)
 const result = await Bun.build({
   entrypoints: ['./packages/shell/index.html'],
   outdir: 'dist',
+  naming: {
+    entry: '[dir]/[name].[ext]',
+    chunk: 'chunks/[name]-[hash].[ext]',
+    asset: 'assets/[name]-[hash].[ext]'
+  },
   minify: true,
   define: { 'process.env.NODE_ENV': '"production"' },
   plugins: [plugin]
