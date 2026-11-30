@@ -24,7 +24,10 @@ step, never the build that decodes community icons. The shell still reads catalo
 origin and treats the mirror only as byte storage with the origin as fallback: release files are
 hash-checked, the browser builder checks its compiler files against digests recorded at build
 time, and display data (model, icons, thumbnails, blog media) is the unhashed exception that
-decision 118 accepts.
+decision 118 accepts. Every mirror read is a cross-origin `fetch`, so the bucket must answer
+`Access-Control-Allow-Origin` for the site's origins (and byte ranges for the blog films). A bucket
+without that policy fails every read into the origin fallback: nothing breaks, the savings vanish,
+and the console shows the CORS errors.
 
 ## Submission contract
 

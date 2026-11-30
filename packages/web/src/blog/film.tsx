@@ -30,6 +30,16 @@ export function Film({ src, poster, chapters = [] }: { src: string; poster: stri
     else if (v && v.readyState > 0) setLength(v.duration)
   }, [])
 
+  // A mirror that accepts the connection and then stalls never fires `error`: like every other
+  // mirror read, the film gets a bound, and falls back if its metadata has not arrived by then.
+  useEffect(() => {
+    if (film === src) return
+    const timer = setTimeout(() => {
+      if ((video.current?.readyState ?? 0) === 0) setMirrorFailed(true)
+    }, 10000)
+    return () => clearTimeout(timer)
+  }, [film, src])
+
   const play = (at?: number) => {
     const v = video.current
     if (!v) return

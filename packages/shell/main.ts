@@ -184,7 +184,8 @@ async function mirrorModel() {
     pinned.setURLModifier((url) => {
       const pinnedUrl = pinnedTexture(url, location.origin)
       if (pinnedUrl === REFUSED) {
-        if (refused === 0) firstRefused = url
+        // Clipped: an embedded data: texture would put the whole image in the console line.
+        if (refused === 0) firstRefused = url.slice(0, 120)
         refused++
       }
       return pinnedUrl
