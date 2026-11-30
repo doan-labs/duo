@@ -309,14 +309,19 @@ file). Misses must never be cached long: a long-cache miss pins a
 not-yet-published release's absence, so every status under the trees answers
 `Cache-Control: no-cache, no-transform`. The file hash is in each release's
 `release.json`; the live check is the two request classes plus a 404, each
-carrying that header.
+carrying that header. That is the origin. The R2 mirror (`cdn.duo.doan-labs.com`,
+decision 118) differs on purpose: release folders and builder files there answer
+`public, max-age=31536000, immutable` because their keys name their content, and the
+model, blog media and display thumbnails `public, max-age=86400`. A mirror object
+with the wrong bytes is not an edge rewrite: the shell's hash check rejects it and
+reads the origin, and the upload log lists immutable keys whose bytes changed.
 
 When every app on `/apps` reads Created/Updated as the deploy day, the build checkout had
 no usable history or release metadata: shell dates come from `git log` per package (a
-single-commit checkout dates them all to HEAD) and official `build.at` is the deploy
-minute because `dist/cdn` is rebuilt each build. `catalog.ts` unshallows before dating;
-if the symptom returns, check the checkout, not the publisher. Community dates live in
-the catalog branch and are unaffected.
+single-commit checkout dates them all to HEAD). Official `build.at` is the reproducible
+source commit time even though `dist/cdn` is rebuilt each build. `catalog.ts` unshallows
+before dating; if the symptom returns, check the checkout, not the publisher. Community
+dates live in the catalog branch and are unaffected.
 
 The shared docs/UI-kit sidebar uses `data-lenis-prevent` so wheel and touch
 input scroll its overflow instead of the page's Lenis controller. At desktop
@@ -349,11 +354,11 @@ crawler followed the "Open full size" link into the copied shell, which has no
 
 False alarm: the embedded Store on a black screen reading "Preinstalled
 catalog unavailable. Reload to retry." is not a runtime fault. The shell fetches
-`/cdn/index.json` and `/preinstalled/index.json` from the origin root, so the
-site build must copy both directories out of `dist/` beside `/model` and
-`/icons` (`packages/web/scripts/simulator.ts` does). "Loading apps…" for a few
-seconds after that is the registry seeding Notes and Weather; a screenshot
-taken before it ends shows the same black screen.
+`/preinstalled/index.json` from the origin root, so the site build must copy
+that directory out of `dist/` beside `/model` and `/icons`
+(`packages/web/scripts/simulator.ts` does). The hosted Store reads `/catalog`
+before `/cdn`. On the web, a bundled app's larger payload downloads when its
+scene first opens, not during boot; a short connecting state there is expected.
 
 False alarm: a `/apps` community link (`?app=App%20Store&arg=<id>`) that lands
 on Discover with **Community 0** under `bun run dev` is not a broken deep link.

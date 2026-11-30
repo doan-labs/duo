@@ -1,6 +1,7 @@
 import { bytes, keyValid, PlatformError, valueValid } from '../../sdk/guards.ts'
-import { type CatalogRelease, releaseId } from '../../sdk/manifest.ts'
+import { type CatalogRelease, type Release, releaseId } from '../../sdk/manifest.ts'
 import { LIMITS } from '../../sdk/protocol.ts'
+import { firstPartyMirror } from './cdn.ts'
 import {
   allInstalled,
   appLock,
@@ -9,7 +10,9 @@ import {
   type Checkpoint,
   entries,
   getInstalled,
+  getRelease,
   type Installed,
+  type Mark,
   type Meta,
   put,
   range,
@@ -22,7 +25,7 @@ import {
   writeAuthority
 } from './database.ts'
 import { clearNotices } from './notifications.ts'
-import { download } from './releases.ts'
+import { Declined, download, laterBuild } from './releases.ts'
 import { emptyMeta } from './storage.ts'
 
 export const tabId = crypto.randomUUID()
@@ -90,10 +93,10 @@ export async function migrateNotes(id: string) {
     if (key.startsWith(prefix)) legacy.push([key, localStorage.getItem(key)!])
   }
   const installed = await getInstalled(id)
-  if (!installed) return
+  if (!installed || (installed.source ?? location.origin) !== location.origin) return
   const imported = await transaction(['installed', 'appdata', 'meta', 'legacy', 'marks'], 'readwrite', async (tx) => {
     await authority(tx, id, installed.generation, true)
-    const mark = (await read<{ seeded?: true; migrated?: true }>(tx, 'marks', id)) ?? {}
+    const mark = (await read<Mark>(tx, 'marks', id)) ?? {}
     if (mark.migrated) return false
     let used = 0
     for (const [key, value] of legacy) {
@@ -119,34 +122,118 @@ export async function migrateNotes(id: string) {
   })
   for (const [key, value] of saved) if (localStorage.getItem(key) === value) localStorage.removeItem(key)
 }
+/**
+ * Records that a same-origin install is a bundled app, so its system-row status (no Remove)
+ * survives an unreachable bundled index. Seeding writes the same mark; this covers releases
+ * that arrived through the Store or matched the bundled release without being seeded. Returns
+ * whether the id now carries the mark: false for a missing, removing or foreign install.
+ */
+export async function markSeeded(id: string) {
+  const outcome = await appLock(id, () =>
+    transaction(['installed', 'marks'], 'readwrite', async (tx) => {
+      const app = await read<Installed>(tx, 'installed', id)
+      if (!app || app.state === 'removing' || (app.source ?? location.origin) !== location.origin) return 'none'
+      const mark = (await read<Mark>(tx, 'marks', id)) ?? {}
+      if (mark.seeded) return 'held'
+      await put(tx, 'marks', id, { ...mark, seeded: true })
+      return 'wrote'
+    })
+  )
+  // The Store and Settings re-read system rows on a change; a healed mark must reach them.
+  if (outcome === 'wrote') broadcast({ id })
+  return outcome !== 'none'
+}
+// The Store shows an install error on its row as written.
+export const CHANGED = 'This app changed while it downloaded. Try again.'
 export async function install(
   id: string,
   base: string,
   listed?: CatalogRelease,
-  options: { seeded?: boolean; progress?: (ratio: number) => void } = {}
+  options: {
+    seeded?: boolean
+    // A Store GET of a bundled id: a system row like a seeded install, but without the seeded
+    // install's ordering rules. Written with the install so no crash can leave it unmarked.
+    system?: boolean
+    fallbackBase?: string
+    trustedMirror?: boolean
+    progress?: (ratio: number) => void
+  } = {}
 ) {
+  // Decided and downloaded outside the app lock: a background bundled update on a slow network
+  // must not hold a launch, which takes the same lock. The commit below re-checks what it read:
+  // an activation or another install landing meanwhile makes it stale, and a background update
+  // that loses this way is dropped and retried on the next open, which is the safe outcome.
+  // Row and mark from one snapshot, so the commit's generation check sees what was decided against.
+  const [old, seeded] = await transaction(
+    ['installed', 'marks'],
+    'readonly',
+    async (tx) => [await read<Installed>(tx, 'installed', id), await read<Mark>(tx, 'marks', id)] as const
+  )
+  const mirror = options.trustedMirror === true && firstPartyMirror(base)
+  const source = mirror ? location.origin : new URL(base, location.href).origin
+  if (old && (old.source ?? location.origin) !== source)
+    throw new PlatformError(
+      'E_DENIED',
+      `Installed from ${old.source ?? location.origin}; this catalog is ${source}. Updates must come from the app’s installed catalog origin. To switch, Remove App, then GET it from this catalog.`
+    )
+  // A rebuilt bundle is a new release id, so a changed preinstalled app re-seeds as a candidate.
+  if (options.seeded && seeded?.seeded && (!listed || old?.current === listed.release)) return
+  // A stale tab must not turn its older bundled catalog into a downgrade of the running
+  // release or of a newer staged candidate. Decided from the metadata alone, so an older
+  // bundled release never costs its payload.
+  const held: Release[] = []
+  if (options.seeded && old)
+    for (const kept of new Set([old.current, old.candidate]))
+      if (kept) {
+        const stored = await getRelease(kept)
+        if (stored) held.push(stored.release)
+      }
+  const accept = held.length
+    ? (release: Release) =>
+        [old!.current, old!.candidate].includes(releaseId(release)) || held.every((kept) => laterBuild(release, kept))
+    : undefined
+  let bundle: StoredRelease
+  try {
+    bundle = await download(base, id, listed, options.progress, false, mirror, accept)
+  } catch (error) {
+    if (error instanceof Declined) return 'declined'
+    if (!options.fallbackBase) throw error
+    try {
+      bundle = await download(options.fallbackBase, id, listed, options.progress, false, false, accept)
+    } catch (fallbackError) {
+      if (fallbackError instanceof Declined) return 'declined'
+      throw fallbackError
+    }
+  }
+  const next = releaseId(bundle.release)
   return appLock(id, async () => {
-    const old = await getInstalled(id)
-    const source = new URL(base, location.href).origin
-    if (old && (old.source ?? location.origin) !== source)
-      throw new PlatformError(
-        'E_DENIED',
-        `Installed from ${old.source ?? location.origin}; this catalog is ${source}. Updates must come from the app’s installed catalog origin. To switch, Remove App, then GET it from this catalog.`
-      )
-    const seeded = await transaction(['marks'], 'readonly', (tx) => read<{ seeded?: boolean }>(tx, 'marks', id))
-    // A rebuilt bundle is a new release id, so a changed preinstalled app re-seeds as a candidate.
-    if (options.seeded && seeded?.seeded && (!listed || old?.current === listed.release)) return
-    const bundle = await download(base, id, listed, options.progress)
-    const next = releaseId(bundle.release)
     await transaction(['installed', 'releases', 'marks'], 'readwrite', async (tx) => {
       const current = await read<Installed>(tx, 'installed', id)
-      if (current?.generation !== old?.generation || current?.state === 'removing') throw new PlatformError('E_STALE')
+      // A row another catalog installed meanwhile is never adopted, even holding the same release.
+      if (current?.state === 'removing' || (current && (current.source ?? location.origin) !== source))
+        throw new PlatformError('E_STALE', CHANGED)
+      // A concurrent install that already holds this release leaves nothing to undo; any other
+      // change since the decision (a removal, an activation, another staged release) makes it stale.
+      const holds = !!current && [current.current, current.candidate].includes(next)
+      if (
+        !holds &&
+        (current?.generation !== old?.generation ||
+          current?.current !== old?.current ||
+          current?.candidate !== old?.candidate)
+      )
+        throw new PlatformError('E_STALE', CHANGED)
+      // No row then and none now can still hide an install and a removal in between: every
+      // install bumps the mark's generation, which survives the removal, so a moved one is stale
+      // and a removed app is never brought back by a download that started before it. Row and
+      // mark were read in one transaction, so no install can fall between them.
+      if (!current && ((await read<Mark>(tx, 'marks', id))?.generation ?? 0) !== (seeded?.generation ?? 0))
+        throw new PlatformError('E_STALE', CHANGED)
       const collision = await read<StoredRelease>(tx, 'releases', next)
       if (collision && collision.release.manifest.id !== id)
         throw new PlatformError('E_STORAGE', 'Release identity collision')
       await put(tx, 'releases', next, bundle)
       if (!current) {
-        const mark = (await read<{ generation?: number }>(tx, 'marks', id)) ?? {}
+        const mark = (await read<Mark>(tx, 'marks', id)) ?? {}
         const generation = (mark.generation ?? 0) + 1
         await put(tx, 'marks', id, { ...mark, generation })
         await put(tx, 'installed', id, {
@@ -160,7 +247,8 @@ export async function install(
         } satisfies Installed)
       } else if (current.current !== next && current.failedVersion !== next)
         await put(tx, 'installed', id, { ...current, candidate: next, failedVersion: undefined })
-      if (options.seeded) await put(tx, 'marks', id, { ...(await read<object>(tx, 'marks', id)), seeded: true })
+      if (options.seeded || (options.system && source === location.origin))
+        await put(tx, 'marks', id, { ...(await read<Mark>(tx, 'marks', id)), seeded: true } satisfies Mark)
     })
     await migrateNotes(id)
     broadcast({ id })
@@ -266,13 +354,16 @@ export async function retry(id: string) {
 }
 export async function uninstall(id: string) {
   await appLock(id, () =>
-    transaction(['installed'], 'readwrite', async (tx) => {
+    transaction(['installed', 'marks'], 'readwrite', async (tx) => {
       const app = await read<Installed>(tx, 'installed', id)
       if (!app) return
       if (app.state !== 'removing') {
         app.state = 'removing'
         app.generation++
-        await put(tx, 'marks', id, { ...(await read<object>(tx, 'marks', id)), generation: app.generation })
+        await put(tx, 'marks', id, {
+          ...(await read<Mark>(tx, 'marks', id)),
+          generation: app.generation
+        } satisfies Mark)
         await put(tx, 'installed', id, app)
       }
     })
@@ -287,7 +378,7 @@ async function finishRemoval(id: string) {
   await appLock(id, () =>
     transaction([...STORES], 'readwrite', async (tx) => {
       const app = await read<Installed>(tx, 'installed', id)
-      if (!app || app.state !== 'removing' || (await freshLeases(tx, id))) return
+      if (app?.state !== 'removing' || (await freshLeases(tx, id))) return
       const releases = (await result(tx.objectStore('releases').getAll())) as StoredRelease[]
       for (const bundle of releases)
         if (bundle.release.manifest.id === id) tx.objectStore('releases').delete(releaseId(bundle.release))

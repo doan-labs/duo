@@ -2,6 +2,12 @@ import { PlatformError } from '../../sdk/guards.ts'
 import type { Release, ReleaseId } from '../../sdk/manifest.ts'
 import type { WidgetSnapshot } from '../../sdk/protocol.ts'
 
+/**
+ * Non-data markers that survive uninstall (contract section 4.1, the `marks` store). Every write spreads the stored
+ * record: dropping `generation` would let a stale download bring a removed app back.
+ */
+export type Mark = { seeded?: true; migrated?: true; generation?: number }
+
 export type Installed = {
   id: string
   generation: number
@@ -86,6 +92,8 @@ export async function transaction<T>(
   run: (tx: IDBTransaction) => Promise<T>
 ): Promise<T> {
   const db = await database()
+  // Any transaction over `installed` also covers `marks`: installs and removals write the mark's
+  // generation in the same commit, and callers rely on that without listing it.
   const tx = db.transaction([...new Set(names.includes('installed') ? [...names, 'marks'] : names)], mode)
   const done = new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve()

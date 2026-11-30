@@ -15,7 +15,9 @@ import { mountHud } from './hud.tsx'
 import { isDesktop } from './native.ts'
 import { os } from './os.tsx'
 import { startBuilderPreview } from './runtime/builder-preview.ts'
+import { CDN_ORIGIN, cdnMirror, mirrorImageFallback, STALL_MS } from './runtime/cdn.ts'
 import { updateDisplays } from './runtime/display.ts'
+import { pinnedTexture, REFUSED } from './runtime/model-texture.ts'
 import { subscribeWidgets, widgetSnapshot } from './runtime/widgets.tsx'
 import { screen } from './screen.ts'
 import foldGlsl from './shaders/fold.ts'
@@ -124,12 +126,96 @@ const announce = (m: { live?: true; ready?: true }) => {
 }
 announce({ live: true })
 
-// The 3.6 MB body is the long pole, so it is asked for before anything else on
-// this page runs: the icons, the baked screens and the environment map all
-// happen while it is in flight, and the await for it is at the model section
-// below. index.html preloads the same URL, so the request is already open by
-// the time this module is evaluated.
-const modelLoad = new USDLoader().loadAsync('/model/iPhone_Duo_Render.usdc')
+// The 3.6 MB body is the long pole. It starts when the shell itself is mounted;
+// embedding pages mount that shell only once the device enters the viewport. Production
+// reads it from R2 first so a cache fill does not have to cross the static origin again.
+mirrorImageFallback()
+const MODEL_ORIGIN = '/model/iPhone_Duo_Render.usdc'
+const MODEL_MIRROR = cdnMirror('/model/v2/iPhone_Duo_Render.usdc')
+const fromMirror = !isDesktop && MODEL_MIRROR.startsWith(CDN_ORIGIN)
+// index.html preloads the first URL before this module runs; a drift costs a second 3.6 MB fetch.
+const preloaded = document.querySelector<HTMLLinkElement>('link[rel="preload"][as="fetch"]')?.href
+const first = new URL(fromMirror ? MODEL_MIRROR : MODEL_ORIGIN, location.href).href
+if (preloaded !== first) console.warn(`index.html preloads ${preloaded} but the model loads ${first}`)
+/**
+ * Only the document comes from the mirror. The loader fetches the textures it names through its
+ * image pipeline, which has no stall bound and resolves a failed image as untextured, so they
+ * resolve against the origin's `/model/` (1.8 MB beside the 3.6 MB document) where nothing needs
+ * a fallback. Fetched here rather than by the loader so a stall aborts the request instead of
+ * abandoning it, with a total budget and a size cap like release downloads. Default credentials
+ * match the `crossorigin=anonymous` preload, so the preloaded response is reused.
+ */
+const MODEL_CAP = 16 * 1024 * 1024
+async function mirrorModel() {
+  const stop = new AbortController()
+  let timer = setTimeout(() => stop.abort(), STALL_MS)
+  // Two minutes in total (about 30 KB/s for the 3.6 MB document); past that the origin takes over.
+  const budget = setTimeout(() => stop.abort(), 120000)
+  try {
+    const response = await fetch(MODEL_MIRROR, { signal: stop.signal })
+    if (!response.ok || !response.body) throw new Error(`Model mirror answered ${response.status}`)
+    // Never followed off the mirror: a redirect elsewhere falls back to the origin instead.
+    if (new URL(response.url).origin !== CDN_ORIGIN) throw new Error('Model mirror redirected away')
+    const reader = response.body.getReader()
+    const chunks: Uint8Array[] = []
+    let size = 0
+    while (true) {
+      clearTimeout(timer)
+      timer = setTimeout(() => stop.abort(), STALL_MS)
+      const { value, done } = await reader.read()
+      if (done) break
+      chunks.push(value)
+      size += value.length
+      if (size > MODEL_CAP) {
+        await reader.cancel().catch(() => {})
+        throw new Error('Model mirror sent more than the model')
+      }
+    }
+    const buffer = new Uint8Array(size)
+    let offset = 0
+    for (const chunk of chunks) {
+      buffer.set(chunk, offset)
+      offset += chunk.length
+    }
+    // The unverified document cannot send the page to another host for its textures.
+    const pinned = new THREE.LoadingManager()
+    let refused = 0
+    let firstRefused = ''
+    pinned.setURLModifier((url) => {
+      const pinnedUrl = pinnedTexture(url, location.origin)
+      if (pinnedUrl === REFUSED) {
+        // Clipped: an embedded data: texture would put the whole image in the console line.
+        if (refused === 0) firstRefused = url.slice(0, 120)
+        refused++
+      }
+      return pinnedUrl
+    })
+    try {
+      return await new Promise<THREE.Group>((resolve, reject) => {
+        new USDLoader(pinned).parse(buffer.buffer, '/model/', resolve, reject)
+      })
+    } finally {
+      // One line per parse, whatever its outcome, and loud: a refused material renders untextured.
+      if (refused)
+        console.warn(`Refused ${refused} model texture requests (outside /model/ or embedded), first ${firstRefused}`)
+    }
+  } finally {
+    clearTimeout(timer)
+    clearTimeout(budget)
+    // Ends a body abandoned past the cap; a no-op once it has finished.
+    stop.abort()
+  }
+}
+const modelLoad = (async () => {
+  if (fromMirror) {
+    try {
+      return await mirrorModel()
+    } catch {
+      // The origin copy stays the fallback for a miss, an outage or a stall.
+    }
+  }
+  return new USDLoader().loadAsync(MODEL_ORIGIN)
+})()
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2))

@@ -3,19 +3,35 @@ import { packages, transform } from '@babel/standalone'
 import stylex from '@stylexjs/babel-plugin/lib/index.browser.js'
 import * as esbuild from 'esbuild-wasm'
 import { previewBundle } from '../../../sdk/builder-preview'
-import { runtimeURL, wasmURL } from '../generated/builder-assets'
+import { runtimeBytes, runtimeSha256, runtimeURL, wasmBytes, wasmSha256, wasmURL } from '../generated/builder-assets'
+import { builderAsset } from './cdn'
 import { parseSource, type Runtime } from './types'
 
 const scope = self as unknown as { onmessage: ((e: MessageEvent) => void) | null; postMessage: (data: unknown) => void }
+let compiler: Promise<void> | undefined
 let boot: Promise<Runtime> | undefined
 function runtime() {
-  boot ??= (async () => {
-    await esbuild.initialize({ wasmURL, worker: false })
-    const response = await fetch(runtimeURL, { credentials: 'omit' })
-    if (!response.ok) throw new Error('Compiler assets unavailable. Reload the page.')
-    return (await response.json()) as Runtime
+  // esbuild accepts one successful initialize per worker, so the compiler and the descriptor are
+  // retried separately: a failed descriptor never re-runs an initialize that already succeeded.
+  // Both are fetched and verified here rather than by esbuild, so the mirror can fall back to the origin.
+  compiler ??= (async () => {
+    const wasm = await builderAsset(wasmURL, wasmSha256, wasmBytes)
+    await esbuild.initialize({ wasmModule: await WebAssembly.compile(wasm), worker: false })
   })()
-  return boot
+  const ready = compiler
+  ready.catch(() => {
+    if (compiler === ready) compiler = undefined
+  })
+  boot ??= (async () => {
+    const [descriptor] = await Promise.all([builderAsset(runtimeURL, runtimeSha256, runtimeBytes), ready])
+    return JSON.parse(new TextDecoder().decode(descriptor)) as Runtime
+  })()
+  const loading = boot
+  // A failed boot is retried by the next compile instead of sticking for the life of the worker.
+  loading.catch(() => {
+    if (boot === loading) boot = undefined
+  })
+  return loading
 }
 // Token values are produced by the same build as the kit, so browser and build-time hashes agree.
 function inlineTokens(tokens: Runtime['tokens']) {

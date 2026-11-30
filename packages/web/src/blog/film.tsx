@@ -1,5 +1,6 @@
 import * as stylex from '@stylexjs/stylex'
 import { useEffect, useRef, useState } from 'react'
+import { CDN_ORIGIN } from '../builder/cdn'
 import { color, ease, font, radius } from '../tokens.stylex'
 
 /** `[seconds, label]`: where a chapter of the film starts. */
@@ -14,15 +15,30 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
  */
 export function Film({ src, poster, chapters = [] }: { src: string; poster: string; chapters?: readonly Chapter[] }) {
   const video = useRef<HTMLVideoElement>(null)
+  // Production builds play from the R2 mirror; dev serves the local file. Decided at build time so
+  // the server and client render the same src. A mirror miss falls back to the site's own copy.
+  const [mirrorFailed, setMirrorFailed] = useState(false)
+  const film = import.meta.env.PROD && !mirrorFailed && src.startsWith('/blog/') ? `${CDN_ORIGIN}${src}` : src
   const [started, setStarted] = useState(false)
   const [t, setT] = useState(0)
   const [length, setLength] = useState(0)
 
-  // The metadata can land before hydration, and React never hears that event.
+  // The metadata, or an error, can land before hydration, and React never hears those events.
   useEffect(() => {
     const v = video.current
-    if (v && v.readyState > 0) setLength(v.duration)
+    if (v?.error) setMirrorFailed(true)
+    else if (v && v.readyState > 0) setLength(v.duration)
   }, [])
+
+  // A mirror that accepts the connection and then stalls never fires `error`: like every other
+  // mirror read, the film gets a bound, and falls back if its metadata has not arrived by then.
+  useEffect(() => {
+    if (film === src) return
+    const timer = setTimeout(() => {
+      if ((video.current?.readyState ?? 0) === 0) setMirrorFailed(true)
+    }, 10000)
+    return () => clearTimeout(timer)
+  }, [film, src])
 
   const play = (at?: number) => {
     const v = video.current
@@ -46,12 +62,13 @@ export function Film({ src, poster, chapters = [] }: { src: string; poster: stri
       <div {...stylex.props(styles.frame)}>
         <video
           ref={video}
-          src={src}
+          src={film}
           poster={poster}
           preload="metadata"
           playsInline
           controls={started}
           onLoadedMetadata={(e) => setLength(e.currentTarget.duration)}
+          onError={() => setMirrorFailed(true)}
           onTimeUpdate={(e) => setT(e.currentTarget.currentTime)}
           {...stylex.props(styles.video)}
         />

@@ -29,7 +29,8 @@ bun run desktop      # native window
 bun run desktop:build
 ```
 
-Fresh clone also needs the model, once: `pip install usd-core && python3 scripts/prepare-model.py`.
+Fresh clone also needs the model, once: `pip install usd-core pillow && python3 scripts/prepare-model.py`.
+App and site builds need ImageMagick (`magick` or `convert`) on PATH for the WebP icons.
 
 ## Structure
 

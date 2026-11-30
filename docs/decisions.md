@@ -2022,3 +2022,196 @@ that window while a volume key is held starts the chord the same way, dropping
 the pending click; a second volume key joining a chord that is already spent is
 ignored, so it cannot fire a stray screenshot. Leaving the awake
 phase also ends a volume-key burst or QuickTake the hold started.
+
+## 115. Web boot downloads only the preinstalled index; immutable bytes are cacheable
+
+2026-11-29, accepted. Production egress showed every fresh web boot downloading every bundled
+app document and icon before the reader opened one. The desktop bundle still seeds its releases
+offline at first boot because they are already inside the application. The web instead treats
+`/preinstalled/index.json` as a small catalog and runs the normal verified install/update path
+when a bundled app's scene first opens. Removal still writes the `seeded` marker, so a removed
+preinstalled app is not silently restored; Erase clears that marker exactly as before.
+
+Release display icons are generated as one 256 px WebP file. The authored 1024 px PNG remains
+the input because it is the public manifest contract, but it is not copied into new immutable
+releases; older catalog releases may still carry `icon-1024.png`. The model preparation script
+converts PNG textures to WebP and removes the source USDZ after flattening. Shell production
+builds emit no JavaScript source map, and the website copies rooted assets once instead of
+duplicating them under `/device`.
+
+This supersedes the cache-header part of decision 113. `no-cache, no-transform` was a static-host
+compromise, but release URLs already contain `version+hash` and their bytes can never be replaced,
+so `/catalog/apps/`, `/cdn/apps/` and `/preinstalled/apps/` are served as
+`public, max-age=31536000, immutable`. Mutable HTML entrypoints use a short cache. The remaining
+operational caveat is the same one as before: publication must copy a complete release before an
+index references it; the cache header does not create that ordering requirement.
+
+Amended by decision 118, the original text kept above: the immutable header is not applied on
+the origin, because Openship cannot limit it to hits and a year-cached 404 would pin a release's
+absence; the origin's release trees stay `no-cache, no-transform` as decision 113 set them, and
+the year-long cache lives on the R2 mirror. The model script keeps the downloaded USDZ in
+`.cache/` so a re-run skips the download, and removes only a stale copy from `public/model`.
+
+## 116. Release metadata is reproducible, and system rows come from the bundled catalog
+
+2026-11-29, accepted. Immutable release URLs must be immutable in fact, not only in
+deployment discipline. `build.at` is therefore the source commit time rather than the
+build minute: rebuilding unchanged bytes at the same commit produces the same
+`release.json`. The downloader also includes the catalog metadata hash in the
+`release.json` query string, so a browser or edge cache cannot satisfy a new catalog
+with older metadata already cached at the same path. This refines decision 115 and the
+timestamp assumption recorded in decision 61.
+
+A preinstalled update is an update only when its build is newer than the installed build.
+An older tab holding an older bundled index can still download that older release, but it
+cannot stage it over a newer installation. This closes the multi-tab downgrade case without
+weakening the normal Store path, where a reader may intentionally install an older listed
+release after removing the app.
+
+The lazy web boot does not change the product meaning of preinstalled. A bundled app is a
+system row before its first install just as after it, whether bytes arrived through first
+open or Store GET; Settings and the App Store therefore do not offer Remove for it. This
+restates decision 70 for the lazy-install shape and supersedes any wording in decision 115
+or the contract amendments that implied a removed bundled app should stay removed.
+
+## 117. The production R2 mirror is a byte cache, not a catalog origin
+
+2026-11-29, accepted. `cdn.duo.doan-labs.com` mirrors immutable files already published
+under the shell origin's `/catalog/apps/` and `/preinstalled/apps/` trees so release
+bytes do not use origin egress. The mirror never carries the catalog index and never
+becomes the trust or update source: installation provenance remains the shell origin,
+the same-origin tree is the fallback, and every metadata and payload byte is still
+checked against the catalog hash and release hashes before use. Only the production
+shell hostname performs this substitution. An external developer catalog URL keeps its
+own origin rules and cannot use the mirror to acquire device permissions.
+
+Legacy community releases whose only display file is `icon-1024.png` keep that immutable
+release unchanged. The website build derives a 256 px WebP thumbnail outside the release
+folder under `/catalog/thumbs/`; it is a rendering cache, not release content, and is
+not listed in `release.json`. This refines decision 115: small display icons are required,
+but immutable release history is not rewritten to provide them.
+
+## 118. Bundled updates order by version, then a real build time, and never block a launch
+
+2026-11-30, accepted. The first production deploy of decisions 115-117 built without Git
+history, so every bundled release carried `build.at` 1970-01-01 and commit `HEAD`, and the
+downgrade guard of decision 116 (`>=` on that time) froze every bundled app at whatever the
+reader first installed. These rules replace it.
+
+Build time. A build with no reachable commit records `commit: 'local'`, never a fixed epoch.
+Its time is `SOURCE_DATE_EPOCH` when set, else the build time. When the deploy names the
+origin its previous build is served from (`DUO_PUBLISHED_ORIGIN`, set by
+`scripts/openship-build.sh`), a release with the same identity (`version+hash`) and files as
+the published one keeps that `release.json` verbatim, with or without Git history: an
+unrelated commit, a kit bump or a manifest edit without a version bump never restamps a
+published payload (the last is warned about, and a permissions change fails the build,
+since keeping the published grants would silently drop a new one). The display icon is
+re-encoded each build and WebP bytes can change with the build machine's ImageMagick, so a
+release of the same version with the same `app.html` lends its published icon (checked
+against its digest): the identity follows the code, not the encoder, and a new icon needs a
+version bump like other metadata (the build warns when it keeps a published icon over a
+different local encode). Both reuses make the deploy read its own previous output, trusted
+as much as it is to serve readers. Only a 404 there means a new release; any other failure
+fails the build (after three tries), since stamping afresh could publish new metadata under
+an identity readers already hold. An explicitly empty `DUO_PUBLISHED_ORIGIN` skips both
+reuses, for a deploy that must go out while the live site is down. Only a new version or new bytes publish new
+metadata, as the catalog publisher already requires. Every `build.at` is written as UTC so
+text and parsed comparisons agree. The mirror upload never replaces the body of a
+content-named key; changed bodies are listed at the end of the upload and the shell's hash
+check falls back to the origin.
+
+Ordering. The guard compares semantic version first (a prerelease precedes its stable
+version), then build time, then build hash, so every tab settles on the same release. An
+installed build with no real time (the legacy epoch releases) yields to any timed
+same-version build, while an untimed candidate never replaces a timed install; two untimed
+builds order by hash. The guard holds against both the running release and a staged
+candidate, runs on the release metadata before the payload is fetched, and a tab remembers
+what it declined against what was installed and staged. The build index, the catalog
+publisher and its rebuild dedupe share one comparator (`scripts/release-order.ts`) with the
+same order.
+
+Launch. A first install of a bundled app needs its bytes before launch. An installed one
+opens its current release at once; the bundled update downloads behind the session, stages
+as a candidate and activates on a later launch like any staged update. A failed update is
+logged and changes nothing, including on an integrity failure, whose bytes are never
+staged. A failed first install shows a plain retry message, not the raw error, and no
+Restore button, since there is nothing to restore. The fetch of `/preinstalled/index.json`
+gives up after 10 seconds, and boot does not wait on it: the grid paints from the
+installed rows and refreshes when the index lands; a failure is retried by the next
+caller after 30 seconds, and while the index is unreachable the grid keeps every tile
+rather than pruning bundled ones. Release downloads, from the mirror or the origin, give up
+after 10 seconds without a byte (`STALL_MS`) rather than after a fixed 30 seconds in
+total, so a hung mirror hands over quickly and a slow but moving download still finishes.
+
+System rows. Any same-origin install of a bundled id, by first open or Store GET, writes
+`marks[id].seeded` in the same transaction as the install, so the App Store and Settings
+keep withholding Remove when the bundled index cannot be fetched, and no interrupted install
+leaves a removable bundled row. A Store GET made while the index is unreachable cannot tell
+that the id is bundled; whenever the index next loads, the shell marks every same-origin
+install of a bundled id. Removal deletes an app's data, which reinstalling does not bring
+back, so until the index is known every same-origin row is shown as a system row (no Remove
+in the Store or Settings), and a removal re-checks the index and the marks before it starts,
+refusing when either is unknown or names the app as bundled.
+A launch of an installed app checks for a bundled update only when the index lists the id,
+and respects the 30-second failure cooldown.
+
+Caches. This refines decisions 116 and 117 and the cache rule of decision 115: only release
+folders and builder files, whose keys name their content, are immutable on the mirror (the
+compiler wasm carries a hash of its bytes beside the esbuild version, so a rebuilt wasm is
+a new key). Blog media, the model and display thumbnails revalidate daily; the model path
+carries a set version (`model/v2/`) that is bumped whenever the model or its textures
+change, so a day-old cached model never pairs with newer textures. The upload checks the
+stored Content-Type and Cache-Control of every unchanged object (one HEAD each) and
+re-sends the bytes when either is out of date, so headers set by an earlier upload are
+corrected once. The origin's own release trees are never `immutable`: Openship cannot vary
+headers by status, so they stay `no-cache, no-transform` (decision 113) and the year-long
+cache lives only on the mirror. Production builds no longer emit source maps, which were
+deployed with every build and never used by readers. The builder verifies its compiler
+files against the sizes and digests recorded at build time, reading no more than that size,
+before using mirror bytes; it leaves the mirror when it stops sending for 10 seconds or has
+taken 20 seconds in total, so the origin read keeps most of the compile budget. The model and the Store's icons are
+display data, not code: they load from the mirror without a digest, with the same trust as
+the origin copy. The cost is accepted and named: whoever can write the bucket can swap a
+Store icon (an `<img>`, never code; the app it advertises still installs by hash) or the
+model's look until the next deploy. The same writer could also serve an oversized or
+hostile image body: an `<img>` has no size cap, so that is an availability risk to the Store
+page (bandwidth, decode memory), contained by the browser's image decoder but not
+capped by the shell; content-addressed display keys with recorded sizes would close it and are
+deferred. Only the 3.6 MB model document comes from the mirror.
+three.js loads the textures it names through its image pipeline, which has no stall bound and
+resolves a failed image as an untextured material rather than an error, so nothing could fall
+back from a bad mirror texture. The shell therefore fetches the document itself and parses it
+against the origin's `/model/`: the 1.8 MB of textures always load same-origin, exactly as
+before this decision. The loader passes an absolute texture path through unchanged, so the
+mirror parse pins every image request to the origin's `/model/` (anything else, including an
+image embedded in the document, becomes an empty `data:` URL): a swapped document can change
+the model's geometry but cannot send the page to another host or hand it image bytes. The shell's own fetch aborts after 10 seconds without a byte, after
+two minutes in total or past 16 MB, and falls back to the origin, so a stalled mirror is cancelled,
+not left downloading beside the fallback,
+and its default credentials match the `crossorigin=anonymous` preload in `index.html`,
+which preloads whichever of the two URLs `main.ts` loads first. A failed mirror image in the
+shell document falls back to the origin path. Release downloads also carry a total budget
+(30 seconds plus 16 KiB/s of the declared size). The download runs outside the app lock, since
+a bundled update now starts on launch and a reopen must not wait behind it; the commit takes the
+lock and is stale unless the install still has the source, generation, current and candidate it
+was decided against (a row of the same source that already holds the release is accepted).
+With no row at either point, the mark's generation (written by every install and removal, and kept after it)
+must not have moved, so a download that began before an install and a removal never brings
+the removed app back. Contract section 4.4 is amended to match. The upload retries transient and rate-limit errors, and a
+failed upload warns without failing the deploy, since every reader has the origin fallback;
+until the next deploy each reader then spends one failed mirror request per file before it.
+A deploy that uploads but never publishes leaves new release metadata only on the mirror, so
+the next build reuses a release found there (`DUO_PUBLISHED_MIRROR`) when the origin has none,
+and the immutable mirror key and the origin never diverge. The mirror is not trusted for it:
+its copy is kept only when it matches this build in everything, commit included, but the
+build time (which may not lie in the future), so a bucket writer cannot choose a release's
+name, toolchain, grants or provenance. A retried deploy of the same commit is the case this
+recovers; any other copy is ignored, the build stamps afresh, and the upload lists
+the key as a conflict that readers resolve by falling back to the origin. Metadata reuse is first-party
+only: it reads `/preinstalled/`; community releases keep their identity through the catalog
+publisher's provenance checks instead. The bucket must allow
+cross-origin GET from the site (it does today); without that, every mirror read falls back
+and the mirror saves nothing.
+
+CI and authors. App builds need ImageMagick for the display icon; the workflows that build
+apps install it when the runner lacks it, and the author guides list it.

@@ -30,7 +30,7 @@ One `manifest.json` per app. You write this file and nothing else about a releas
 | `version` | yes | Strict semver. Prereleases run only under `?dev=`. |
 | `lane` | yes | `community` or `official`. Official is a review status set by the catalog owner, not something an author grants themselves; `check` refuses `official` for an id outside the repository's `OFFICIAL.txt`. |
 | `entry` | yes | Your entry module, relative to the manifest. Built into one `app.html` with script, styles and assets inline. |
-| `icon` | yes | A square 1024 px PNG. Copied as `icon-1024.png`. |
+| `icon` | yes | A square 1024 px PNG. The builder resizes it to `icon-256.webp` in the release; the source PNG is not copied. |
 | `light` | no | The status bar draws dark on this app. |
 | `edge` | no | The app draws under the status stack. |
 | `widgets` | no | Sizes you publish snapshots for through `os.widget.set`: `small`, `medium`. The shell renders the snapshot; no app code runs outside the frame. |
@@ -52,7 +52,7 @@ One `manifest.json` per app. You write this file and nothing else about a releas
   "build": { "sdk": "0.0.0", "kit": "0.1.0", "at": "2026-09-18T09:12:00Z", "commit": "…", "hash": "9f3ab21c" },
   "files": [
     { "path": "app.html", "bytes": 412000, "sha256": "…" },
-    { "path": "icon-1024.png", "bytes": 15100, "sha256": "…" }
+    { "path": "icon-256.webp", "bytes": 5100, "sha256": "…" }
   ]
 }
 ```

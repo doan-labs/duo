@@ -25,7 +25,7 @@ export type Spots = Record<'side' | 'camera' | 'up' | 'down', [x: number, y: num
 
 /**
  * The real shell in a frame, sitting on the page rather than in a card. It
- * mounts when it comes within a screen of the viewport, takes its backdrop
+ * mounts when it enters the viewport, takes its backdrop
  * from the page so the device floats on it in either theme, and follows the
  * `deg` prop by postMessage rather than a reload (the bridge is in
  * packages/shell/main.ts). In development the frame points at the root dev
@@ -115,7 +115,7 @@ export function Simulator({
       (es) => {
         if (es.some((e) => e.isIntersecting)) setNear(true)
       },
-      { rootMargin: '600px 0px' }
+      { rootMargin: '0px' }
     )
     io.observe(box.current)
     return () => io.disconnect()

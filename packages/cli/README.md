@@ -17,7 +17,8 @@ import boundaries, strict TypeScript and the 4 MiB bundle cap. It refuses source
 symlinks, relative imports outside the app, computed imports, shell/other-app
 imports and remote source modules. These hygiene checks do not replace sandbox
 enforcement or implement the broader publishing service. Temporary check output
-is removed. `build` also enforces the hard cap.
+is removed. `build` also enforces the hard cap. `build`, `dev` and `preview` need
+ImageMagick (`magick` or `convert`) to make the release's 256 px display icon.
 
 Run create from the desired parent directory (the name is kebab-case, at most
 12 characters). `--packages` selects the local archive set for unpublished

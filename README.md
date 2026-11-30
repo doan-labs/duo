@@ -31,14 +31,14 @@ https://github.com/user-attachments/assets/2460d57e-335e-4c2f-bda9-b00b6561417d
 
 ## Run locally
 
-You'll need Bun and Python. For the desktop app, you'll also need Rust and the
-Tauri prerequisites for your operating system.
+You'll need Bun, Python and ImageMagick (`magick` or `convert`). For the desktop app, you'll also
+need Rust and the Tauri prerequisites for your operating system.
 
 Install dependencies and prepare Apple's model once:
 
 ```sh
 bun install
-pip install usd-core
+pip install usd-core pillow
 python3 scripts/prepare-model.py
 ```
 
@@ -143,7 +143,11 @@ docs/               maintainer guides and documentation index
     api/            generated UI-kit API data
 scripts/            model preparation, asset extraction, screenshots
   build-app.ts      isolated document builder and local release catalog
-  build-preinstalled.ts  bundled Notes and Weather releases
+  display-icon.ts   resizes an authored 1024 px icon into the 256 px WebP a release carries
+  release-order.ts  the release ordering the publisher and the shell share
+  openship-build.sh production build on Openship, then the mirror upload
+  upload-cdn.py     uploads release, builder, thumb, blog and model files to the R2 mirror
+  build-preinstalled.ts  bundled sandbox releases for every manifested packages/apps/ project
   package-platform.ts  private SDK/kit/CLI archives for external consumers
   check-platform.ts    local/CI platform gate
   check-submissions.ts community-apps gate: identity, completeness, dependencies, build

@@ -5,6 +5,7 @@ import { colors } from '../../uikit/tokens.stylex.ts'
 import { byName } from '../apps.ts'
 import { goHome } from '../device.ts'
 import { launchFrame } from './bridge.ts'
+import { getInstalled } from './database.ts'
 import { development } from './development.ts'
 import { observeDisplay, releaseHiddenFocus, viewInfo } from './display.ts'
 import { restore } from './lifecycle.ts'
@@ -17,11 +18,14 @@ export function Sandbox({ id, os, wide, side }: { id: string; os: Os; wide: bool
   const [status, setStatus] = useState('Connecting…')
   const [attempt, setAttempt] = useState(0)
   const [error, setError] = useState(false)
+  // A failed first install has nothing to restore, so the sheet offers only retry and close.
+  const [restorable, setRestorable] = useState(true)
   const placement = useRef(side)
   placement.current = side
   useEffect(() => {
     let disposed = false
     setError(false)
+    setRestorable(true)
     setStatus('Connecting…')
     const refresh = () => {
       const el = root.current
@@ -64,9 +68,12 @@ export function Sandbox({ id, os, wide, side }: { id: string; os: Os; wide: bool
           development.get(id)?.src
         )
       })
-      .catch((e) => {
+      .catch(async (e) => {
         previewState(id, '', 'revoked', String(e.message))
+        // Looked up before the sheet shows, so Restore never flashes for a failed first install.
+        const installed = await getInstalled(id).catch(() => undefined)
         if (!disposed) {
+          setRestorable(!!installed?.recovery)
           setError(true)
           setStatus(String(e.message))
         }
@@ -90,19 +97,23 @@ export function Sandbox({ id, os, wide, side }: { id: string; os: Os; wide: bool
               <button type="button" onClick={() => setAttempt((n) => n + 1)}>
                 Try again
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  live.current?.close()
-                  void closeSession(id)
-                    .then(() => restore(id))
-                    .then(() => setAttempt((n) => n + 1))
-                    .catch((e) => setStatus(String(e.message)))
-                }}
-              >
-                Restore previous version
-              </button>
-              <p>Restore keeps newer edits aside; they may be missing from the restored version.</p>
+              {restorable && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      live.current?.close()
+                      void closeSession(id)
+                        .then(() => restore(id))
+                        .then(() => setAttempt((n) => n + 1))
+                        .catch((e) => setStatus(String(e.message)))
+                    }}
+                  >
+                    Restore previous version
+                  </button>
+                  <p>Restore keeps newer edits aside; they may be missing from the restored version.</p>
+                </>
+              )}
               <button type="button" onClick={goHome}>
                 Close
               </button>

@@ -45,7 +45,7 @@ const FILES: File[] = [
   {
     path: 'icon.png',
     required: 'Required',
-    what: 'A 1024 px square PNG. The Store, the home screen and /apps all draw it.',
+    what: 'A 1024 px square PNG. The build derives the 256 px WebP that the Store, the home screen and /apps draw.',
     checked: 'Presence is checked; how it looks is review.'
   },
   {

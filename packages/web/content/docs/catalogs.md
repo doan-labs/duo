@@ -30,7 +30,7 @@ One entry per app, releases newest first. Each release names its identity, its S
 index.json                                    mutable; keep its cache short
 apps/<id>/<version>+<hash>/release.json       immutable
 apps/<id>/<version>+<hash>/app.html           immutable
-apps/<id>/<version>+<hash>/icon-1024.png      immutable
+apps/<id>/<version>+<hash>/icon-256.webp       immutable
 ```
 
 Publish the complete release before the index references it. Never rewrite a published release folder; the identity includes the hash, so a rebuild is a new folder.
@@ -47,4 +47,4 @@ A newer compatible release in the same catalog shows as an update. Updates bind 
 
 ## Bundled apps
 
-The simulator seeds Notes and Weather from its own preinstalled catalog on first run so the store is never empty. They are installed apps like any other and can be removed.
+The desktop simulator seeds its bundled apps from its own preinstalled catalog on first run; the web downloads each bundled release only when its scene first opens. Bundled apps are system rows before and after that first install, so the Store does not offer Remove for them. A conflicting release installed from an external developer catalog stays removable.

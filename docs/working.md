@@ -16,7 +16,9 @@ bun run --filter '@doan-labs/*' typecheck
 cargo shell-check
 ```
 
-Prepare the model once: `pip install usd-core && python3 scripts/prepare-model.py`.
+Prepare the model once: `pip install usd-core pillow && python3 scripts/prepare-model.py`.
+It caches Apple's USDZ in `.cache/` (never in `public/`, which ships), so a re-run does not
+download it again.
 Native production: from `packages/shell`, run `bun x tauri build --debug --no-bundle`.
 Workspace consumers own runtime dependencies; root owns tools, public assets and caches.
 
@@ -338,6 +340,7 @@ preview sequence while leaving the shell mounted; reload the workspace after edi
 cd packages/web
 bun run dev            # http://localhost:3001; the simulator embed expects the root dev server on 3000
 bun run build          # regenerates src/generated/api.ts, rebuilds the shell into public/device, prerenders dist/client
+                       # needs ImageMagick (magick or convert) on PATH for the Store's WebP thumbs
 bun run check          # headless Chrome over every route at three widths; screenshots in .cache/debug/web
 bun run api            # only the TSDoc reference
 ```
@@ -427,9 +430,9 @@ bun run api            # only the TSDoc reference
   message lost to the frame's blank first document is not lost for good), and never puts a live pose in the
   frame URL: a `src` change reloads the whole scene. After changing
   the bridge, rebuild the copy with `bun scripts/simulator.ts`. That script also
-  copies `/model`, `/icons`, `/cdn` and `/preinstalled` to the site root: the
-  shell loads all four by absolute path, and the runtime seeds Notes and
-  Weather from the last one.
+  copies `/model`, `/icons` and `/preinstalled` once to the site root: the
+  shell loads them by absolute path. The hosted Store reads `/catalog` first,
+  and the web downloads a preinstalled release only when its scene first opens.
 - Under 734 px the hero swaps the WebGL shell for the pre-rendered loop
   `public/hero.{webm,mp4}`.
 - The page scrolls through Lenis (`src/smooth-scroll.tsx`, `ReactLenis root`

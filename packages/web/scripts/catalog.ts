@@ -1,10 +1,11 @@
 // The curated catalog the hosted Store loads at /catalog/index.json: the immutable
-// release tree published to the `catalog` branch, plus the bundled Notes and Weather
+// release tree published to the `catalog` branch, plus the bundled preinstalled
 // releases the root build wrote to dist/cdn, merged by the same publisher CI uses.
 // Without the branch (a fresh fork, offline) the bundled releases alone are served.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { displayIcon } from '../../../scripts/display-icon.ts'
 import { publish } from '../../../scripts/publish-catalog.ts'
 import { type Catalog, type Release, releaseId } from '../../sdk/manifest.ts'
 import { PERMISSIONS } from '../../sdk/permissions.ts'
@@ -63,14 +64,28 @@ const changelog = (dir: string | undefined) =>
 // The shelf on / and /apps reads the same index the Store installs from, so the site
 // never lists an app that is not actually published.
 const index: Catalog = JSON.parse(readFileSync(`${target}/index.json`, 'utf8'))
+// Legacy community releases carry only the 1024 px source icon. Display thumbs are
+// derivatives outside the immutable release folder, so release hashes stay untouched.
+const displayIcons = new Map<string, string>()
+for (const [id, app] of Object.entries(index.apps)) {
+  for (const listed of app.releases) {
+    if ((listed.icon ?? 'icon-1024.png') !== 'icon-1024.png') continue
+    const sourceIcon = `${target}/apps/${id}/${listed.release}/icon-1024.png`
+    if (!existsSync(sourceIcon)) throw new Error(`Missing published icon: ${id}@${listed.release}`)
+    mkdirSync(`${target}/thumbs/${id}/${listed.release}`, { recursive: true })
+    writeFileSync(`${target}/thumbs/${id}/${listed.release}/icon-256.webp`, await displayIcon(sourceIcon))
+    displayIcons.set(`${id}@${listed.release}`, `/catalog/thumbs/${id}/${listed.release}/icon-256.webp`)
+  }
+}
 const shelf = Object.entries(index.apps).map(([id, app]) => {
   const releases = app.releases.map(
     ({ release }): Release => JSON.parse(readFileSync(`${target}/apps/${id}/${release}/release.json`, 'utf8'))
   )
   const newest = releases[0]!
-  const released = releases.map((r) => r.build.at).sort()
-  // In-repo officials rebuild into dist/cdn on every site build, so their build.at is
-  // the deploy minute, not a date. The package history carries the real dates.
+  // Normalised before sorting: commit times can carry different UTC offsets.
+  const released = releases.map((r) => new Date(r.build.at).toISOString()).sort()
+  // In-repo officials rebuild into dist/cdn on every site build. Their build.at is the
+  // reproducible source commit time; package history carries the per-app dates.
   const dir = app.lane === 'official' ? repoDir(id) : undefined
   const committed = dir ? dates(dir) : undefined
   const source =
@@ -89,7 +104,9 @@ const shelf = Object.entries(index.apps).map(([id, app]) => {
     created: committed?.created ?? released[0]!,
     updated: committed?.updated ?? released.at(-1)!,
     permissions: (app.permissions ?? []).map((name) => ({ name, label: PERMISSIONS[name].label })),
-    icon: `/catalog/apps/${id}/${releaseId(newest)}/icon-1024.png`,
+    icon:
+      displayIcons.get(`${id}@${releaseId(newest)}`) ??
+      `/catalog/apps/${id}/${releaseId(newest)}/${index.apps[id]!.releases[0]!.icon ?? 'icon-1024.png'}`,
     changelog: changelog(source)
   }
 })

@@ -23,8 +23,8 @@ not change the SDK, iframe isolation or lifecycle contracts.
 
 The site is hosted on Openship as static files (decision 113); final paths for
 the simulator, docs, catalog and bundles remain open. Keep deployment URLs configurable rather than encoding
-an assumed route layout into the SDK. A separate CDN hostname is optional;
-external developer catalogs remain supported.
+an assumed route layout into the SDK. `cdn.duo.doan-labs.com` mirrors first-party immutable bytes
+without becoming a catalog or trust origin; external developer catalogs remain supported.
 
 Deployment requirements:
 
@@ -34,12 +34,18 @@ Deployment requirements:
 - Serve release bytes untransformed. Hash verification at install time requires
   the response to equal the committed bytes for every request class, including
   document navigations the edge may rewrite (analytics snippet injection and
-  similar features). The host sends `no-transform` on every release-tree
-  response for exactly this (a path header rule on the Duo project in Openship).
+  similar features). Compression content codings are fine because the browser decodes
+  them before the downloader hashes the bytes; edge HTML rewriting is not. The host
+  sends `no-transform` on every release-tree response for exactly this (a path header
+  rule on the Duo project in Openship).
 - Cache immutable versioned bundles long-term where the host can limit that to
-  hits; Openship cannot, so release trees revalidate (`no-cache`) rather than
-  risk caching a 404 (decision 113). Revalidate site entry documents
-  and keep catalog freshness short (the store proposal uses 60 seconds).
+  hits; Openship cannot, so the origin's release trees revalidate (`no-cache`)
+  rather than risk caching a 404 (decision 113). The year-long immutable cache
+  lives on the R2 mirror, whose keys are only ever written with their final bytes
+  (decision 118). `release.json` requests carry the catalog metadata hash in the
+  query string, so a rebuilt metadata file at the same release path cannot be
+  satisfied by an older cache entry. Revalidate site entry documents and keep
+  catalog freshness short (60 seconds).
   Publish complete artifacts before the catalog references them. An already
   open simulator does not automatically adopt newly deployed shell code.
 - Configure the desktop shell's first-party catalog URL and verify required
@@ -260,11 +266,11 @@ the site invents a command: every one quoted is in `packages/cli/README.md` or
 `useNav` no longer appears twice) and a value declared in the index itself
 (`os`). 58 exports generate, up from 54.
 
-The embed needed one more copy: the runtime seeds the preinstalled apps from
-`/preinstalled/index.json` and reads `/cdn/index.json` first, both absolute,
-so `scripts/simulator.ts` now copies `dist/cdn` and `dist/preinstalled` to the
-site root beside `/model` and `/icons`. Without them the Store frame showed
-"Preinstalled catalog unavailable. Reload to retry." on a black screen.
+The embed needs the shell's rooted assets beside its `/device` copy:
+`scripts/simulator.ts` copies `/model`, `/icons` and `/preinstalled` once to
+the site root. `/preinstalled/index.json` remains absolute and small; its app
+payloads download only when a bundled scene opens. The hosted Store reads
+`/catalog/index.json` first, so the deployed site does not duplicate `/cdn`.
 
 Verification, headless Chromium against `dist/client` on port 3011:
 

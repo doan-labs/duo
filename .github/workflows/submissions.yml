@@ -5,7 +5,7 @@
 name: App submissions
 on:
   pull_request:
-    paths: ['community-apps/**']
+    paths: ["community-apps/**"]
 permissions:
   contents: read
 jobs:
@@ -21,6 +21,9 @@ jobs:
         with:
           bun-version: 1.4.0
       - run: bun install --frozen-lockfile
+      # App builds derive the release's display icon with ImageMagick (scripts/display-icon.ts).
+      - name: Ensure ImageMagick
+        run: command -v magick >/dev/null || command -v convert >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick)
       - run: git fetch origin ${{ github.base_ref }}
       - run: bun scripts/check-submissions.ts --base origin/${{ github.base_ref }}
       - uses: actions/upload-artifact@v4

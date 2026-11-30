@@ -41,7 +41,7 @@ and no published URL is ever overwritten. See contract.md §1.2.
 | Runtime compatibility | derived, not authored | `build.sdk` in `release.json`, the SDK version the app compiled against. The shell is compatible when its host SDK satisfies `^build.sdk` under full npm caret semantics, including 0.x rules; prereleases are development-only (contract.md §1.3). Independent of the kit version. |
 | UI kit dependency | package metadata | Apps that use the kit bundle their selected version. `build.kit` records it for the store page; it never gates installation. |
 | `entry` | yes for store apps | Source in the app project, built locally into one immutable `app.html` with inline script, styles and data-URI assets (contract.md §2.1). Arbitrary external `url` entries are not store releases; `?dev=` remains a development feature. |
-| `icon` | yes | One 1024 px PNG, square, no mask. The builder copies it as `icon-1024.png`; no other sizes are generated yet. |
+| `icon` | yes | One 1024 px PNG, square, no mask. The builder resizes it for release display as `icon-256.webp`; the source PNG is not copied into new releases. |
 | `light` | no | The status bar draws dark on this app. Same as the existing `App.light`. |
 | `edge` | no | Draws under the status stack. Same as the existing `App.edge`. |
 | `cover` | removed (accepted) | Every view is the app's own document at its own box; responsive cover support is a requirement of every app, verified by contract.md check F. |

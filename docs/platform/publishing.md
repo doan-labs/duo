@@ -9,6 +9,26 @@ reloads that branch and serves it at `https://duo.doan-labs.com/catalog/`. Publi
 packages remain unpublished; developers use the local archive workflow in [development](dev.md).
 A separately hosted developer catalog stays supported and needs no source contribution.
 
+The hosted build also writes display derivatives for old catalog rows: for each listed release
+that still carries only `icon-1024.png` (the Store shows the newest release the reader's host
+can run, which need not be the newest), the website build creates
+`/catalog/thumbs/<id>/<version>+<hash>/icon-256.webp` outside the immutable release folder. Those
+thumbnails are rendering caches, never release files. In credentialed OpenShip production builds,
+`scripts/upload-cdn.py` mirrors `/catalog/apps/`, `/preinstalled/apps/`, model, builder,
+blog media and thumbnail bytes to the public R2 bucket. Only release folders and builder files,
+whose keys name their content, are uploaded as `immutable`; blog media, the model and thumbnails
+can change under one key and revalidate daily. The upload only adds and overwrites, never deletes:
+a pruned release stays on the mirror, so an open tab that still names it can finish its download,
+and the storage it keeps is the accepted cost (cleanup is manual). The Cloudflare credentials reach only that upload
+step, never the build that decodes community icons. The shell still reads catalog indexes from the
+origin and treats the mirror only as byte storage with the origin as fallback: release files are
+hash-checked, the browser builder checks its compiler files against digests recorded at build
+time, and display data (model, icons, thumbnails, blog media) is the unhashed exception that
+decision 118 accepts. Every mirror read is a cross-origin `fetch`, so the bucket must answer
+`Access-Control-Allow-Origin` for the site's origins (and byte ranges for the blog films). A bucket
+without that policy fails every read into the origin fallback: nothing breaks, the savings vanish,
+and the console shows the CORS errors.
+
 ## Submission contract
 
 `community-apps/<app-slug>/` holds manifest, source, `package.json` (plus `bun.lock` when it
@@ -150,18 +170,20 @@ from one origin. The Store loads `/catalog/index.json`, then `/cdn`, then `/prei
 The site is served as static files by Openship (decision 113). Path header
 rules on the Duo project give every response under the three release trees
 `Cache-Control: no-cache, no-transform`, whatever its status. `no-transform`
-forbids edge rewriting of the bytes the downloader hashes, which is how the
-hosted production symptom presented. `no-cache` keeps a 404 from pinning the
-absence of a release that is published later; hits revalidate with their ETag
-and come back as a `304` without the body. Openship applies header rules to
-every status and cannot vary them by status, so the year-long `immutable`
-freshness the earlier Cloudflare Worker gave committed hits is not available.
-The rule lives in Openship, not the repo; live edge behavior is verified
+forbids edge rewriting of the bytes the downloader hashes. `no-cache` keeps a
+404 from pinning the absence of a release that is published later; hits
+revalidate with their ETag and come back as a `304` without the body. Openship
+applies header rules to every status and cannot vary them by status, so the
+origin never serves release trees as `immutable`; the year-long cache lives on
+the R2 mirror (decision 118). Release metadata is reproducible for a given
+release identity, and the downloader content-addresses its metadata request with
+the catalog hash so an older cached metadata response cannot satisfy a newer
+index. The rule lives in Openship, not the repo; live edge behavior is verified
 against the deploy itself (debug.md).
 Site Created/Updated dates are the release `build.at` for community apps but the first
-and last package commit for official apps: their `dist/cdn` release is rebuilt on every
-site build, so its timestamp is only the deploy minute. For the same reason the script
-completes shallow checkouts (`git fetch --unshallow`) before reading commit history -
-a single-commit checkout would date every package to the deploy commit.
+and last package commit for official apps: official releases are rebuilt on every site
+build, while their metadata timestamp is the reproducible source commit time rather than
+the deploy minute. The script completes shallow checkouts (`git fetch --unshallow`)
+before reading package commit history.
 Catalog hashes are integrity checks, not signatures; publisher identity and signing remain
 release decisions, as does any public telemetry statement.

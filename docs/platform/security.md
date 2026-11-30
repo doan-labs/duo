@@ -58,7 +58,7 @@ from installed data, even for the same id. Host authorization never derives from
 app-supplied namespace. Every persistent write checks current installed generation/state
 inside its transaction; acknowledgments mean transaction completion. Uninstall revokes
 views and clears app data, artifacts, snapshots and recovery copies after leases clear.
-Non-data markers prevent legacy reimport and stale authority after reinstall.
+Non-data markers prevent legacy reimport and stale authority after reinstall. Legacy data migration runs only for an install whose provenance is the shell origin; an external developer-catalog release using a bundled app's id never receives that private legacy data.
 
 Locks serialize lifecycle work; leases coordinate tabs; BroadcastChannel is only an
 invalidation signal. Request/storage quotas, rate limits and retries are specified in
@@ -94,7 +94,14 @@ service permission is shipped. See [roadmap](roadmap.md) for remaining validatio
 Hashes prove integrity relative to the selected catalog, not publisher identity. Catalogs
 are unsigned. Updates bind to the origin recorded at installation; a different catalog
 cannot take over an existing id's data. Provenance-less records accept only the shell
-origin. Source review, dependency review, artifact integrity and release signing are
+origin. The production R2 hostname is a byte mirror for first-party immutable files, not a
+separate catalog origin: it never supplies indexes; release and builder files from it
+are hash-checked; the origin remains the fallback; and external developer catalogs keep the
+no-device-permissions rule. Display data is the named exception (decision 118): the model
+document, Store icons, thumbnails and blog media load from it without a digest, so a bucket
+writer can change how they look, never code or grants. The build reads the mirror only to
+keep a release.json that already matches what it built.
+Source review, dependency review, artifact integrity and release signing are
 separate responsibilities; [publishing](publishing.md) is not a deployed service.
 
 [current platform verification](review.md) records adversarial Chromium checks and bounded native

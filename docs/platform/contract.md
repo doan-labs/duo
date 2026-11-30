@@ -898,7 +898,7 @@ Accepted with change (R4): **IndexedDB is the only authority.** Database
 | `legacy` | `id` | the snapshot of shell `localStorage` keys a migration imported |
 | `widgets` | `[ns, size]` | `WidgetSnapshot & { updatedAt: number; epoch: number }` |
 | `leases` | `[id, tabId]` | `{ views: number; heartbeat: number }` |
-| `marks` | `id` | `{ seeded?: true; migrated?: true }`, non-data markers that survive uninstall |
+| `marks` | `id` | `{ seeded?: true; migrated?: true; generation?: number }`, non-data markers that survive uninstall; `generation` is the row generation last written by an install or a removal, carried into the next install and read by the install commit (sections 4.4 and 4.9) |
 
 ```ts
 export type Installed = {
@@ -971,32 +971,49 @@ Updates must come from the origin recorded at initial install. Legacy records wi
 provenance accept only the shell origin. A different unsigned catalog cannot take over
 an existing id and inherit its data; catalog signing remains future work.
 
-Settled: one install path, two sources. The store installs from the CDN
-(`apps/<id>/<ReleaseId>/`). The desktop bundle ships preinstalled releases
+Settled: one install path, two sources. The store installs from the catalog release tree
+(`apps/<id>/<ReleaseId>/`). On the production web host, first-party catalog and preinstalled
+payloads may be read through `cdn.duo.doan-labs.com`; that R2 hostname is only a byte mirror,
+never a separate catalog origin, and installation provenance remains the shell origin with the
+same-origin tree as fallback. The desktop bundle ships preinstalled releases
 under its own assets and installs them on first boot, offline. The web
-deployment serves the same files under `/preinstalled/`, which is a network
-source like any other: offline reinstall on the web is not promised.
+deployment serves the same files under `/preinstalled/` but does not download
+them at boot: opening a bundled app's scene installs or updates it through the
+same verified path. `/preinstalled/` is a network source like any other:
+offline reinstall on the web is not promised. An installed bundled app still opens
+when its bundled update cannot be fetched; only a first install needs the network.
 
-Accepted with change (R4): first-boot seeding writes `marks[id].seeded`. A
-seeded app the user removed is not seeded again; the store lists it for
-reinstall.
+Accepted with change (R4): seeding writes `marks[id].seeded`. Current product behavior
+follows decision 70: preinstalled rows are system rows whether seeded or fetched through
+the first-party Store, so the App Store and Settings do not offer Remove for them. A
+conflicting release of the same id installed from an external developer catalog remains a
+normal removable third-party install; the bundled updater leaves its provenance untouched.
 
 ### 4.4 Install
 
-Under the app lock:
+Steps 1-5 run before the app lock, so a slow download never holds a launch;
+step 6 runs under it and re-checks the install it decided against (decision 118):
 
 ```
 GET pressed
-  1. fetch release.json (same-origin redirects followed, ≤ 64 KiB)
+  1. fetch release.json (redirects pinned to the requested origin, ≤ 64 KiB)
      sha256 equals index entry                                   mismatch → discard, GET
   2. validate: id matches, version strict semver, files are bare names, bytes bounded,
      compatible(HOST_SDK, build.sdk)                               fail → reason in the row
   3. fetch app.html as a stream; abort past files[].bytes + 1 %; progress against bytes
   4. sha256(app.html) equals release.files entry                 mismatch → discard, GET
   5. fetch each icon, same bounds and hashes
-  6. one transaction: releases.put(ReleaseId)
-                      installed.put({ state:'ready', current, generation: 1, attempts: 0 })
-                      marks untouched
+  6. under the lock, one transaction: stale (E_STALE) if the row is removing or now has
+     another source, or if its generation, current or candidate changed since step 1,
+     unless it already holds ReleaseId; with no row then or now, stale if marks[id].generation
+     moved (an install and removal happened in between)
+                      releases.put(ReleaseId)
+                      installed.put({ state:'ready', current, generation, attempts: 0 })
+                      where generation = (marks[id].generation ?? 0) + 1, written back to
+                      marks[id].generation, so a reinstall never reuses a removed one;
+                      other marks untouched, except a same-origin install of an id the loaded
+                      bundled index lists, which writes marks[id].seeded here (decision 118);
+                      while the index is unknown, the healing pass marks it once it loads
      await complete                                              ← the commit point
   7. localStorage cache updated; tile appears in the first free inner cell; OPEN
 ```
@@ -1097,18 +1114,20 @@ Under the lock:
 ```
 Remove App
   1. transaction: installed.state = 'removing'; generation++    ← boot resumes here if interrupted
+                  marks[id].generation = generation
      broadcast; every tab revokes its views (E_GONE) and deletes its lease
   2. wait for no fresh lease
   3. transaction: delete releases current/candidate/recovery/failedVersion,
                   appdata range, meta, checkpoints, recovery, legacy, widgets for ns;
-                  delete installed; marks untouched
+                  delete installed; marks kept (generation included)
      await complete
   4. localStorage cache, icon blob URLs, grid cell
 ```
 
 Settled: baked apps offer Remove from Home Screen only. Preinstalled isolated
-apps uninstall fully; the store offers them again from the local source on
-desktop and from the network on the web.
+apps are system rows with no Remove (section 4.3, decisions 116 and 118);
+uninstall stays for installs from another catalog and for rows already
+`removing`.
 
 ## 5. First integrated app: Notes
 

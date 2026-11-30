@@ -49,11 +49,12 @@ for (const name of packages) {
   }
   if (name === 'cli') {
     await mkdir(join(directory, 'tooling'), { recursive: true })
-    const builder = await Bun.file('scripts/build-app.ts').text()
-    await Bun.write(
-      join(directory, 'tooling/build-app.ts'),
-      builder.replaceAll('../packages/sdk/', '@doan-labs/duo-sdk/')
-    )
+    // build-app.ts and the local modules it imports, with repo sdk paths pointed at the package.
+    for (const file of ['build-app.ts', 'release-order.ts']) {
+      const source = await Bun.file(`scripts/${file}`).text()
+      await Bun.write(join(directory, 'tooling', file), source.replaceAll('../packages/sdk/', '@doan-labs/duo-sdk/'))
+    }
+    await cp('scripts/display-icon.ts', join(directory, 'tooling/display-icon.ts'))
     await cp('stylex-plugin.ts', join(directory, 'stylex-plugin.ts'))
     await cp('OFFICIAL.txt', join(directory, 'OFFICIAL.txt'))
     const html = await Bun.file('packages/shell/index.html').text()

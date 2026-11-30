@@ -1,9 +1,11 @@
+import { REQUIRES_PLATFORM } from '../../sdk/compat.ts'
 import { bytes, PlatformError } from '../../sdk/guards.ts'
 import { type Change, type Evt, LIMITS, type ViewInfo } from '../../sdk/protocol.ts'
 import { changes, getInstalled, getRelease, type Installed, type StoredRelease } from './database.ts'
 import { development } from './development.ts'
-import { launchAttempt, lease, ready } from './lifecycle.ts'
+import { CHANGED, launchAttempt, lease, ready } from './lifecycle.ts'
 import { micRelease } from './mic.ts'
+import { bundledIndex, ensurePreinstalled } from './preinstalled.ts'
 import { MemoryKV, snapshot } from './storage.ts'
 
 export type SessionView = {
@@ -192,12 +194,34 @@ export async function session(id: string, arg?: string, force = false) {
   let opening = sessions.get(id)
   if (!opening) {
     opening = (async () => {
+      // A first install needs its bytes before launch. An installed bundled app opens what it has
+      // at once; its update downloads behind the session and stages as a candidate, which
+      // activates on a later launch like any staged update.
+      const bundled = !id.startsWith('dev:')
+      const installed = bundled && (await getInstalled(id))
+      // An id the reachable index does not list is not bundled: launch reports the real outcome.
+      // With the index unreachable it may be, so the first install is still tried.
+      const index = bundled && !installed ? await bundledIndex() : undefined
+      if (bundled && !installed && (!index || index.has(id)))
+        await ensurePreinstalled(id).catch((error) => {
+          console.warn(`First install of ${id} failed`, error)
+          // "Needs a newer platform" is actionable and stays. A raw fetch or hash error means
+          // nothing on the sheet; that detail stays in the console.
+          if (error instanceof Error && error.message === REQUIRES_PLATFORM) throw error
+          // A lost race with another tab or a removal is not a connection problem. Some stale
+          // paths (a bare authority check) carry only the code, so the sheet gets one readable line.
+          if (error instanceof PlatformError && error.code === 'E_STALE') throw new PlatformError('E_STALE', CHANGED)
+          // Another catalog installed this id meanwhile: its message names both origins and the way out.
+          if (error instanceof PlatformError && error.code === 'E_DENIED') throw error
+          throw new PlatformError('E_STORAGE', "Couldn't download this app. Check the connection and try again.")
+        })
       const app = await launchAttempt(id, force)
       const bundle = development.get(id)?.bundle ?? (await getRelease(app.current))
       if (!bundle || (!development.has(id) && bundle.release.manifest.id !== id)) {
         await lease(id, app.generation, 0)
         throw new PlatformError('E_STORAGE', 'Installed release missing')
       }
+      if (installed) void ensurePreinstalled(id).catch(() => {})
       return new Session(app, bundle)
     })()
     sessions.set(id, opening)

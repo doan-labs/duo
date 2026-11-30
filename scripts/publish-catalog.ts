@@ -9,7 +9,6 @@ import { createHash } from 'node:crypto'
 import { access, cp, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { semver } from '../packages/sdk/compat.ts'
 import {
   type Catalog,
   type Developer,
@@ -19,6 +18,9 @@ import {
   releaseValid
 } from '../packages/sdk/manifest.ts'
 import { readRegistry, registryIssues } from './registry.ts'
+import { compareReleases } from './release-order.ts'
+
+export { compareReleases }
 
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex')
 const RELEASE = 'release.json'
@@ -178,19 +180,6 @@ const exists = async (path: string) => {
   }
 }
 
-/** Newest version first; inside one version (shared-deps rebuilds) newest build first. */
-export function compareReleases(a: Release, b: Release) {
-  const x = semver(a.manifest.version)!
-  const y = semver(b.manifest.version)!
-  return (
-    y.major - x.major ||
-    y.minor - x.minor ||
-    y.patch - x.patch ||
-    b.build.at.localeCompare(a.build.at) ||
-    b.build.hash.localeCompare(a.build.hash)
-  )
-}
-
 /** Who publishes what: profiles by handle, each community app's handle, and the official lane's. */
 export type Profiles = { official: string; developers: Record<string, Developer>; apps: Record<string, string> }
 const PROFILES = 'developers.json'
@@ -232,6 +221,9 @@ export function assembleCatalog(entries: Entry[], delisted: Set<string> = new Se
         release: releaseId(release),
         sdk: release.build.sdk,
         bytes: release.files.find((f) => f.path === 'app.html')!.bytes,
+        icon:
+          release.files.find((f) => f.path === 'icon-256.webp')?.path ??
+          release.files.find((f) => f.path.startsWith('icon-'))?.path,
         sha256
       }))
     }
@@ -296,7 +288,8 @@ export async function publish(
   for (const entry of await readReleases(built)) {
     const key = `${entry.release.manifest.id}@${entry.release.manifest.version}`
     const prior = newest.get(key)
-    if (!prior || entry.release.build.at > prior.release.build.at) newest.set(key, entry)
+    // The catalog's own order, hash tiebreak included, so file order never picks the candidate.
+    if (!prior || compareReleases(entry.release, prior.release) < 0) newest.set(key, entry)
   }
   const incoming = [...newest.values()]
   for (const { release } of incoming) {

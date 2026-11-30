@@ -19,10 +19,10 @@ scripts:
     # link is absent, e.g. the main checkout has no model yet.
     if [ ! -f public/model/iPhone_Duo_Render.usdc ]; then
       if command -v uv >/dev/null 2>&1; then
-        uv run --with usd-core python scripts/prepare-model.py
+        uv run --with usd-core --with pillow python scripts/prepare-model.py
       else
         python3 -m venv .venv
-        .venv/bin/pip install usd-core
+        .venv/bin/pip install usd-core pillow
         .venv/bin/python scripts/prepare-model.py
       fi
     fi

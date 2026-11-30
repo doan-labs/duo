@@ -436,7 +436,15 @@ function Grid({ apps, byline }: ShelfProps) {
         <li key={a.key} {...stylex.props(styles.item)}>
           <Reveal delay={(i % 3) * 0.06}>
             <Link to="/apps/$slug" params={{ slug: a.slug }} resetScroll={false} {...stylex.props(styles.card)}>
-              <img src={a.icon} alt="" width={1024} height={1024} {...stylex.props(styles.icon)} />
+              <img
+                src={a.icon}
+                alt=""
+                width={256}
+                height={256}
+                loading="lazy"
+                decoding="async"
+                {...stylex.props(styles.icon)}
+              />
               <span {...stylex.props(styles.cardBody)}>
                 <span {...stylex.props(styles.name)}>
                   {a.name}
@@ -480,7 +488,15 @@ function List({ apps, byline }: ShelfProps) {
           <tr key={a.key} {...stylex.props(styles.tr)}>
             <td {...stylex.props(styles.td)}>
               <Link to="/apps/$slug" params={{ slug: a.slug }} resetScroll={false} {...stylex.props(styles.rowApp)}>
-                <img src={a.icon} alt="" width={1024} height={1024} {...stylex.props(styles.iconSm)} />
+                <img
+                  src={a.icon}
+                  alt=""
+                  width={256}
+                  height={256}
+                  loading="lazy"
+                  decoding="async"
+                  {...stylex.props(styles.iconSm)}
+                />
                 <span>
                   <span {...stylex.props(styles.rowName)}>
                     {a.name}
@@ -597,7 +613,7 @@ function Sheet({ entry, onClose, back }: { entry: Entry; onClose: () => void; ba
           <Glyph name="x" />
         </button>
         <div {...stylex.props(styles.sheetHead)}>
-          <img src={entry.icon} alt="" width={1024} height={1024} {...stylex.props(styles.sheetIcon)} />
+          <img src={entry.icon} alt="" width={256} height={256} {...stylex.props(styles.sheetIcon)} />
           <span {...stylex.props(styles.sheetInfo)}>
             <span id="app-sheet-name" {...stylex.props(styles.sheetName)}>
               {entry.name}

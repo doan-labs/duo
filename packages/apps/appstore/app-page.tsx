@@ -184,7 +184,7 @@ function Body({ id, store, open, openExternal, wide, back }: PageArgs) {
                 Restore previous version
               </button>
             )}
-            {/* A preinstalled app reinstalls itself at the next start; removing it would undo itself. */}
+            {/* A bundled app is a system row (decisions 116 and 118); Remove is not offered. */}
             {!row.preinstalled && (
               <button
                 type="button"

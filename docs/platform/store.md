@@ -79,9 +79,17 @@ catalog). Installed source identity is preserved across catalog switching.
 ## Catalog and immutable releases
 
 A catalog `index.json` lists release identities and metadata hashes. Release files live
-under `apps/<id>/<version>+<hash>/`: `release.json`, one `app.html` and `icon-1024.png`.
-The builder emits one icon size. Rebuilds that change bytes get a different identity;
+under `apps/<id>/<version>+<hash>/`: `release.json`, one `app.html` and a display icon.
+New builds carry `icon-256.webp`; catalogs may still point at an older release's `icon-1024.png`.
+For those legacy rows the hosted build generates a derivative `/catalog/thumbs/` WebP for display;
+the immutable release folder is unchanged. Rebuilds that change bytes get a different identity;
 previous release URLs cannot be overwritten. See [manifest](manifest.md).
+
+On `duo.doan-labs.com`, release payload downloads for the first-party `/catalog/` and
+`/preinstalled/` trees try the R2 mirror at `cdn.duo.doan-labs.com` first and fall back to the
+same-origin tree. The mirror does not carry `index.json`, does not change the installed source
+origin, and gains no ability to satisfy permissioned external-catalog installs; every byte is
+still catalog- and release-hash-checked.
 
 The Store selects a compatible release using the current host SDK's full caret rule;
 kit versions do not gate it. No compatible release means a platform-version requirement,
@@ -100,10 +108,12 @@ and the exact document policy, then commits release bytes and the installed reco
 one IndexedDB transaction. Interrupted downloads create no partial installation.
 Document size is 1 MiB soft / 4 MiB hard; complete releases have an 8 MiB hard cap.
 
-OPEN launches the stored document through the sandbox. The preinstalled official apps
-are seeded from separate bundled releases once. A removed preinstalled app is not silently seeded
-again. Native bundled assets can support offline installation; a network URL on the web
-is not an offline cache guarantee.
+OPEN launches the stored document through the sandbox. The desktop seeds the preinstalled official
+apps from separate bundled releases at first boot; the web downloads the same verified releases only
+when their scenes first open. Preinstalled rows are system rows whether they were seeded or fetched
+through the first-party Store, so the App Store and Settings do not offer Remove for them. An external
+developer-catalog release using the same id is not a system row and remains removable. Native bundled
+assets can support offline installation; a network URL on the web is not an offline cache guarantee.
 
 Remove marks the record as removing and bumps generation before revoking views. After
 cross-tab leases clear, it deletes release/data/checkpoint/recovery/legacy/widget state,
