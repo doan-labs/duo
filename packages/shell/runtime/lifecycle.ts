@@ -354,13 +354,12 @@ export async function retry(id: string) {
 }
 export async function uninstall(id: string) {
   await appLock(id, () =>
-    transaction(['installed'], 'readwrite', async (tx) => {
+    transaction(['installed', 'marks'], 'readwrite', async (tx) => {
       const app = await read<Installed>(tx, 'installed', id)
       if (!app) return
       if (app.state !== 'removing') {
         app.state = 'removing'
         app.generation++
-        // `installed` scope covers `marks` (database.ts transaction).
         await put(tx, 'marks', id, {
           ...(await read<Mark>(tx, 'marks', id)),
           generation: app.generation

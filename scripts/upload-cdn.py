@@ -3,7 +3,8 @@
 
 The script is a no-op outside credentialed deployments. Release and builder keys are
 immutable by name; the rest revalidate daily (see cache_control). Existing objects are
-skipped only when their MD5 entity tag matches the local bytes.
+skipped only when their MD5 entity tag matches the local bytes. Nothing is deleted: a
+pruned release stays readable for tabs that still name it (docs/platform/publishing.md).
 """
 
 import concurrent.futures

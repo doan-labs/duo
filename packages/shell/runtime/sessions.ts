@@ -211,6 +211,8 @@ export async function session(id: string, arg?: string, force = false) {
           // A lost race with another tab or a removal is not a connection problem. Some stale
           // paths (a bare authority check) carry only the code, so the sheet gets one readable line.
           if (error instanceof PlatformError && error.code === 'E_STALE') throw new PlatformError('E_STALE', CHANGED)
+          // Another catalog installed this id meanwhile: its message names both origins and the way out.
+          if (error instanceof PlatformError && error.code === 'E_DENIED') throw error
           throw new PlatformError('E_STORAGE', "Couldn't download this app. Check the connection and try again.")
         })
       const app = await launchAttempt(id, force)

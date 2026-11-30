@@ -17,7 +17,9 @@ thumbnails are rendering caches, never release files. In credentialed OpenShip p
 `scripts/upload-cdn.py` mirrors `/catalog/apps/`, `/preinstalled/apps/`, model, builder,
 blog media and thumbnail bytes to the public R2 bucket. Only release folders and builder files,
 whose keys name their content, are uploaded as `immutable`; blog media, the model and thumbnails
-can change under one key and revalidate daily. The Cloudflare credentials reach only that upload
+can change under one key and revalidate daily. The upload only adds and overwrites, never deletes:
+a pruned release stays on the mirror, so an open tab that still names it can finish its download,
+and the storage it keeps is the accepted cost (cleanup is manual). The Cloudflare credentials reach only that upload
 step, never the build that decodes community icons. The shell still reads catalog indexes from the
 origin and treats the mirror only as byte storage with the origin as fallback: release files are
 hash-checked, the browser builder checks its compiler files against digests recorded at build
