@@ -6,7 +6,7 @@ import type { WidgetSnapshot } from '../../sdk/protocol.ts'
  * Non-data markers that survive uninstall (contract section 4.1, the `marks` store). Every write spreads the stored
  * record: dropping `generation` would let a stale download bring a removed app back.
  */
-export type Mark = { seeded?: boolean; migrated?: boolean; generation?: number }
+export type Mark = { seeded?: true; migrated?: true; generation?: number }
 
 export type Installed = {
   id: string

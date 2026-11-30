@@ -195,7 +195,8 @@ async function mirrorModel() {
       })
     } finally {
       // One line per parse, whatever its outcome, and loud: a refused material renders untextured.
-      if (refused) console.warn(`Refused ${refused} model textures outside /model/, first ${firstRefused}`)
+      if (refused)
+        console.warn(`Refused ${refused} model texture requests (outside /model/ or embedded), first ${firstRefused}`)
     }
   } finally {
     clearTimeout(timer)

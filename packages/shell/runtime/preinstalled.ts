@@ -128,7 +128,7 @@ export function ensurePreinstalled(id: string) {
 
 async function ensureOnce(id: string) {
   const installed = await getInstalled(id)
-  // A Store or dev install is never a bundled update target, so it costs no index fetch.
+  // An install from an external catalog is never a bundled update target, so it costs no index fetch.
   if (installed && (installed.source ?? location.origin) !== location.origin) return
   // An update check runs on every launch of every installed app, so it skips ids the index does
   // not bundle. Both paths respect the failure cooldown: a first install just after a failed index
