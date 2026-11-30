@@ -144,7 +144,7 @@ export async function markSeeded(id: string) {
   return outcome !== 'none'
 }
 // The Store shows an install error on its row as written.
-const CHANGED = 'This app changed while it downloaded. Try again.'
+export const CHANGED = 'This app changed while it downloaded. Try again.'
 export async function install(
   id: string,
   base: string,
