@@ -80,13 +80,24 @@ async function publishedRelease(release: Release) {
   const mirror = process.env.DUO_PUBLISHED_MIRROR?.replace(/\/+$/, '')
   let source = publishedOrigin()
   let bytes = await published(path)
+  let live: Release | undefined
   if (!bytes && mirror) {
-    source = mirror
-    bytes = await published(path, mirror)
+    try {
+      const mirrorBytes = await published(path, mirror)
+      if (mirrorBytes) {
+        live = publishedShape<Release>(path, mirrorBytes, releaseShape, mirror)
+        bytes = mirrorBytes
+        source = mirror
+      }
+    } catch (error) {
+      console.warn(
+        `${release.manifest.id}@${releaseId(release)}: cannot check the mirror; not reused: ${String(error)}`
+      )
+    }
   }
   if (!bytes) return undefined
   const text = new TextDecoder().decode(bytes)
-  const live = publishedShape<Release>(path, bytes, releaseShape, source)
+  live ??= publishedShape<Release>(path, bytes, releaseShape, source)
   // The identity (version and payload hash) names one immutable object. Same payload, same
   // metadata, whatever the commit, toolchain or manifest prose now says: only a version bump or
   // new bytes publish new metadata, as the catalog publisher already requires.
