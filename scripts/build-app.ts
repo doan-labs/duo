@@ -283,7 +283,8 @@ export async function buildApp(
   const sdk = await Bun.file(join(sdkRoot, 'package.json')).json()
   const kit = await Bun.file(join(kitRoot, 'package.json')).json()
   const digest = createHash('sha256')
-  for (const [, data] of [...files].sort(([a], [b]) => a.localeCompare(b))) digest.update(data)
+  // Code-point order, as the shell verifies it (releases.ts); localeCompare can order names differently.
+  for (const [, data] of [...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) digest.update(data)
   // `git rev-parse HEAD` prints the literal `HEAD` in a repository with no commits, so check the shape.
   const head = Bun.spawnSync(['git', 'rev-parse', 'HEAD'], { cwd: folder }).stdout.toString().trim()
   const commit = /^[a-f\d]{40}$/.test(head) ? head : 'local'
