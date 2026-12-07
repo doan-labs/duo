@@ -1,0 +1,11 @@
+{
+  "id": "com.gg9730594cpu.duo.bubblepop",
+  "name": "Bubble Pop",
+  "version": "1.0.0",
+  "lane": "community",
+  "entry": "main.tsx",
+  "icon": "icon.png",
+  "author": "gg9730594-cpu",
+  "repo": "https://github.com/gg9730594-cpu/duo",
+  "license": "MIT"
+}

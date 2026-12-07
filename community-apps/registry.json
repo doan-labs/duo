@@ -33,6 +33,12 @@
       "description": "Keeps the community catalog running and built many of its first apps, from Snake and 2048 to Flappy Duo.",
       "imageUrl": "https://avatars.githubusercontent.com/mnismt",
       "github": "mnismt"
+    },
+    "gg9730594-cpu": {
+      "name": "gg9730594-cpu",
+      "description": "Creator of Bubble Pop for Duo.",
+      "imageUrl": "https://githubusercontent.com",
+      "github": "gg9730594-cpu"
     }
   },
   "apps": {
@@ -195,6 +201,11 @@
       "folder": "phrasebook",
       "developer": "devin",
       "maintainers": ["mnismt"]
+    },
+    "com.gg9730594cpu.duo.bubblepop": {
+      "folder": "bubble-pop",
+      "developer": "gg9730594-cpu",
+      "maintainers": ["gg9730594-cpu"]
     }
   }
 }
