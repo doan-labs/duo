@@ -64,8 +64,11 @@ function nextTake(t: Take, e: EngineEvent): Take {
   switch (e.type) {
     case 'rec-start':
       return t.kind === 'idle' && !e.held ? STARTING : t
+    // A start that resolves after a stop or discard won is still an open mic: it goes live
+    // and stays stoppable, as it always did. Stopping it from here instead could reach the
+    // wrong owner, or end a newer take started meanwhile.
     case 'rec-started':
-      return t.kind === 'starting' ? LIVE : t
+      return t.kind === 'starting' || t.kind === 'idle' ? LIVE : t
     case 'rec-failed':
       return t.kind === 'starting' ? IDLE : t
     case 'rec-lost':

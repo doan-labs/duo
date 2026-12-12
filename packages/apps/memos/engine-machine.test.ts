@@ -16,13 +16,22 @@ test('a take walks idle, starting, live, stopping, idle', () => {
   assert.equal(next(stopping, { type: 'rec-done' }).take.kind, 'idle')
 })
 
-test('a start that fails goes back to idle, and a late started is ignored', () => {
+test('a start that fails goes back to idle, and a late started is ignored while stopping', () => {
   const starting = next(START, { type: 'rec-start', held: false })
   assert.equal(next(starting, { type: 'rec-failed' }).take.kind, 'idle')
-  // Stopped while the mic was opening: the started that follows finds no start to confirm.
+  // Stopped while the mic was opening: the started that lands mid-stop adds nothing.
   const stopped = next(starting, { type: 'rec-stop' })
   assert.equal(next(stopped, { type: 'rec-started' }), stopped)
   assert.equal(next(stopped, { type: 'rec-failed' }), stopped)
+})
+
+test('a start that resolves after the stop finished is an open mic, so it goes live', () => {
+  const after = run([{ type: 'rec-start', held: false }, { type: 'rec-stop' }, { type: 'rec-done' }])
+  assert.equal(after.take.kind, 'idle')
+  assert.equal(next(after, { type: 'rec-started' }).take.kind, 'live')
+  // A second start's late answer finds the first take live and leaves it be.
+  const rec = live()
+  assert.equal(next(rec, { type: 'rec-started' }), rec)
 })
 
 test('a second start is refused while a take exists or the shared cell shows one', () => {
@@ -168,7 +177,6 @@ test('the take and the player are independent halves', () => {
 })
 
 test('events that do not apply return the same state object', () => {
-  assert.equal(next(START, { type: 'rec-started' }), START)
   assert.equal(next(START, { type: 'rec-done' }), START)
   assert.equal(next(START, { type: 'play-loaded', token: 0 }), START)
   assert.equal(next(START, { type: 'play-stop' }), START)

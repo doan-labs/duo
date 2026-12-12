@@ -250,12 +250,9 @@ async function doStartRec(opts?: { replaceAtSec?: number }) {
     replaceCell.set({ active: false, atSec: null })
     return
   }
-  if (!send({ type: 'rec-started' })) {
-    // Stopped or discarded while the mic was still opening: that cleanup has already
-    // run, so nothing here may subscribe, but the mic that just opened must not stay hot.
-    void os.mic.stop().catch(() => {})
-    return
-  }
+  // Refused only when a take is already live (an earlier start resolved first) or stopping;
+  // that take holds the subscription, so this one adds nothing.
+  if (!send({ type: 'rec-started' })) return
   if (!replaceCell.get().active) startSpeech()
   // A subscription left by an earlier take is released before replacing it;
   // assigning over it would leave its handler live and leak the status feed.
