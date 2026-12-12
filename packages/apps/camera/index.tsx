@@ -224,7 +224,7 @@ export const Camera = ({ os }: { os: Os }) => {
   const mine = 'owner' in capture && capture.owner === me ? capture : null
   const count = mine?.kind === 'countdown' ? mine.left : 0
   const panoOn = mine?.kind === 'panorama'
-  const panoP = mine?.kind === 'panorama' ? mine.progress : 0
+  const [panoP, setPanoP] = useState(0)
 
   const burstTail = useRef(0)
   const flashTimer = useRef(0)
@@ -398,11 +398,6 @@ export const Camera = ({ os }: { os: Os }) => {
   /** What a phase leaves on this copy once it ends, however it ended. */
   const settle = (was: Capture['kind']) => {
     if (was === 'panorama') panoRef.current = null
-    // The count stays on the thumb a moment after the burst, like the stack iOS shows.
-    if (was === 'burst') {
-      clearTimeout(burstTail.current)
-      burstTail.current = window.setTimeout(() => setBursts(0), 1400)
-    }
   }
 
   const burst = (on: boolean) => {
@@ -412,9 +407,7 @@ export const Camera = ({ os }: { os: Os }) => {
       setBursts(0)
       return true
     }
-    if (!cam.send({ type: 'end', kind: 'burst' })) return false
-    settle('burst')
-    return true
+    return cam.send({ type: 'end', kind: 'burst' })
   }
 
   const startPano = () => {
@@ -426,6 +419,7 @@ export const Camera = ({ os }: { os: Os }) => {
       panoRef.current = null
       return
     }
+    setPanoP(0)
     if (!quiet) beep([1400], 0.04, 0.05)
   }
   /** Ends the sweep: `keep` saves what was painted, otherwise it is dropped. */
@@ -454,7 +448,13 @@ export const Camera = ({ os }: { os: Os }) => {
   useEffect(() => {
     if (!bursting) return
     const id = setInterval(() => latest.current.takeShot(true), 140)
-    return () => clearInterval(id)
+    return () => {
+      clearInterval(id)
+      // On the copy that counted, however the burst ended: the count stays on
+      // the thumb a moment after, like the stack iOS shows.
+      clearTimeout(burstTail.current)
+      burstTail.current = window.setTimeout(() => setBursts(0), 1400)
+    }
   }, [bursting])
   useEffect(() => {
     if (!panning) return
@@ -463,7 +463,7 @@ export const Camera = ({ os }: { os: Os }) => {
       const p = panoRef.current
       if (!p) return
       if (!p.step()) return latest.current.endPano(true)
-      cam.send({ type: 'pano-progress', progress: p.progress() })
+      setPanoP(p.progress())
       frame = requestAnimationFrame(step)
     }
     frame = requestAnimationFrame(step)

@@ -6,7 +6,7 @@ const idle: Capture = IDLE
 const countdown = (left: number): Capture => ({ kind: 'countdown', left, owner: 'a' })
 const recording: Capture = { kind: 'recording', since: 1000, clock: '00:00', resume: null }
 const burst: Capture = { kind: 'burst', owner: 'a' }
-const pano: Capture = { kind: 'panorama', progress: 0.25, owner: 'a' }
+const pano: Capture = { kind: 'panorama', owner: 'a' }
 
 const starts: CaptureEvent[] = [
   { type: 'start-countdown', secs: 3, owner: 'b' },
@@ -19,7 +19,7 @@ test('each start leaves idle for its own phase', () => {
   assert.deepEqual(next(idle, starts[0]!), { kind: 'countdown', left: 3, owner: 'b' })
   assert.deepEqual(next(idle, starts[1]!), { kind: 'recording', since: 5000, clock: '00:00', resume: 'PHOTO' })
   assert.deepEqual(next(idle, starts[2]!), { kind: 'burst', owner: 'b' })
-  assert.deepEqual(next(idle, starts[3]!), { kind: 'panorama', progress: 0, owner: 'b' })
+  assert.deepEqual(next(idle, starts[3]!), { kind: 'panorama', owner: 'b' })
 })
 
 test('only one capture at a time: every start is ignored while another phase runs', () => {
@@ -87,13 +87,6 @@ test('a QuickTake remembers the mode it came from', () => {
   // The clock tick keeps it.
   const ticked = next(quick, { type: 'clock', now: 5000 })
   assert.equal(ticked.kind === 'recording' && ticked.resume, 'PHOTO')
-})
-
-test('pano progress only lands on a pano', () => {
-  assert.deepEqual(next(pano, { type: 'pano-progress', progress: 0.5 }), { ...pano, progress: 0.5 })
-  for (const s of [idle, countdown(2), recording, burst]) {
-    assert.equal(next(s, { type: 'pano-progress', progress: 0.5 }), s)
-  }
 })
 
 test('reset drops any phase, and idle stays the same value', () => {

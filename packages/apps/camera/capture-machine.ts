@@ -22,8 +22,11 @@ export type Capture<M extends string = string> =
    */
   | { kind: 'recording'; since: number; clock: string; resume: M | null }
   | { kind: 'burst'; owner: string }
-  /** The pano sweep; `progress` is 0 to 1. */
-  | { kind: 'panorama'; progress: number; owner: string }
+  /**
+   * The pano sweep. Its per-frame progress stays local to the owning copy: in the
+   * shared session it would re-render both displays sixty times a second.
+   */
+  | { kind: 'panorama'; owner: string }
 
 export type Running = Exclude<Capture['kind'], 'idle'>
 
@@ -35,7 +38,6 @@ export type CaptureEvent<M extends string = string> =
   | { type: 'clock'; now: number }
   | { type: 'start-burst'; owner: string }
   | { type: 'start-pano'; owner: string }
-  | { type: 'pano-progress'; progress: number }
   /** Ends the named phase cleanly: cancel a countdown, stop a recording, release a burst, finish a pano. */
   | { type: 'end'; kind: Running }
   /** Drops whatever is running: a mode switch, or the owning copy going away. */
@@ -68,9 +70,7 @@ export function next<M extends string>(s: Capture<M>, e: CaptureEvent<M>): Captu
     case 'start-burst':
       return s.kind === 'idle' ? { kind: 'burst', owner: e.owner } : s
     case 'start-pano':
-      return s.kind === 'idle' ? { kind: 'panorama', progress: 0, owner: e.owner } : s
-    case 'pano-progress':
-      return s.kind === 'panorama' ? { ...s, progress: e.progress } : s
+      return s.kind === 'idle' ? { kind: 'panorama', owner: e.owner } : s
     case 'end':
       return s.kind === e.kind ? IDLE : s
     case 'reset':
