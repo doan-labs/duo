@@ -10,6 +10,7 @@ import { downloadProject, listProjects, newProject, saveProject } from './projec
 import { prompt } from './prompt'
 import { type Connection, completion, models, PROVIDERS } from './provider'
 import { type Project, parseResponse, type Source } from './types'
+import { chatShowing, connectionOpen, initialView, nextView, previewShowing } from './workspace-machine'
 
 const SUGGESTIONS = ['Make me a timer app', 'Build a simple notes app', 'Make a daily habit counter']
 
@@ -29,11 +30,12 @@ export function Workspace({ upcoming = false, app, arg }: { upcoming?: boolean; 
   const [custom, setCustom] = useState(false)
   const [modelList, setModelList] = useState<string[]>([])
   const [modelNote, setModelNote] = useState('')
-  const [settings, setSettings] = useState(false)
-  const [tab, setTab] = useState<'chat' | 'preview'>('chat')
+  // Mode, tab and the Connection panel are one value; `settings` is derived from it.
+  const [view, dispatchView] = useReducer(nextView, upcoming, initialView)
+  const settings = connectionOpen(view)
+  const mode = view.mode
   const [mobile, setMobile] = useState(false)
   const [sourceOpen, setSourceOpen] = useState(false)
-  const [mode, setMode] = useState<'simulator' | 'build'>(upcoming ? 'simulator' : 'build')
   const [text, setText] = useState('')
   /** The prompt of the build in flight; it joins `project.messages` only on success. */
   const [pending, setPending] = useState('')
@@ -245,14 +247,14 @@ export function Workspace({ upcoming = false, app, arg }: { upcoming?: boolean; 
   async function run(message = text) {
     if (!project || !client || jobBusy(jobRef.current) || !message.trim()) return
     if (!connection.key.trim() || !connection.model.trim()) {
-      setSettings(true)
+      dispatchView({ type: 'open-connection' })
       setText(message)
       setError('Enter your API key and model to start building.')
       return
     }
     setError('')
     setText('')
-    setSettings(false)
+    dispatchView({ type: 'close-connection' })
     // The user's message lands in history only once a build succeeds; a failed
     // run leaves the history untouched so resubmitting cannot add it twice.
     const messages = [
@@ -366,10 +368,7 @@ export function Workspace({ upcoming = false, app, arg }: { upcoming?: boolean; 
             label="Mode"
             size="sm"
             value={mode}
-            onChange={(m) => {
-              setMode(m)
-              setTab(m === 'build' ? 'chat' : 'preview')
-            }}
+            onChange={(m) => dispatchView({ type: 'set-mode', mode: m })}
             options={[
               { value: 'simulator' as const, label: 'Simulator' },
               {
@@ -409,8 +408,8 @@ export function Workspace({ upcoming = false, app, arg }: { upcoming?: boolean; 
           id="builder-panel"
           label="Panel"
           size="sm"
-          value={tab}
-          onChange={(t) => setTab(t)}
+          value={view.mode === 'build' ? view.tab : 'preview'}
+          onChange={(t) => dispatchView({ type: 'set-tab', tab: t })}
           options={[
             { value: 'chat' as const, label: 'Chat' },
             { value: 'preview' as const, label: 'Preview' }
@@ -419,9 +418,13 @@ export function Workspace({ upcoming = false, app, arg }: { upcoming?: boolean; 
       </div>
       <div {...stylex.props(styles.columns, mode === 'simulator' && styles.expanded)}>
         <div
-          inert={mobile && tab !== 'chat'}
-          aria-hidden={mobile && tab !== 'chat'}
-          {...stylex.props(styles.chat, tab !== 'chat' && styles.mobileHidden, mode === 'simulator' && styles.hidden)}
+          inert={mobile && !chatShowing(view)}
+          aria-hidden={mobile && !chatShowing(view)}
+          {...stylex.props(
+            styles.chat,
+            !chatShowing(view) && styles.mobileHidden,
+            mode === 'simulator' && styles.hidden
+          )}
         >
           <div {...stylex.props(styles.panelBar)}>
             {upcoming && (
@@ -529,7 +532,7 @@ export function Workspace({ upcoming = false, app, arg }: { upcoming?: boolean; 
                     <button
                       type="button"
                       aria-label="Close connection"
-                      onClick={() => setSettings(false)}
+                      onClick={() => dispatchView({ type: 'close-connection' })}
                       {...stylex.props(styles.button, styles.iconButton)}
                     >
                       ✕
@@ -677,7 +680,7 @@ export function Workspace({ upcoming = false, app, arg }: { upcoming?: boolean; 
                           ? `${provider?.name ?? connection.endpoint} · ${connection.model}`
                           : 'Connect a provider'
                       }
-                      onClick={() => setSettings(!settings)}
+                      onClick={() => dispatchView({ type: settings ? 'close-connection' : 'open-connection' })}
                       {...stylex.props(styles.chip, !connected && styles.chipOff)}
                     >
                       <span {...stylex.props(styles.dot, connected && styles.dotOn)} aria-hidden="true" />
@@ -720,9 +723,9 @@ export function Workspace({ upcoming = false, app, arg }: { upcoming?: boolean; 
           )}
         </div>
         <div
-          inert={mobile && mode === 'build' && tab !== 'preview'}
-          aria-hidden={mobile && mode === 'build' && tab !== 'preview'}
-          {...stylex.props(styles.preview, mode === 'build' && tab !== 'preview' && styles.mobileHidden)}
+          inert={mobile && !previewShowing(view)}
+          aria-hidden={mobile && !previewShowing(view)}
+          {...stylex.props(styles.preview, !previewShowing(view) && styles.mobileHidden)}
         >
           <div inert={sourceOpen} {...stylex.props(styles.phone)}>
             {token && (
