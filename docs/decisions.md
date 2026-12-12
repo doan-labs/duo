@@ -2215,3 +2215,30 @@ and the mirror saves nothing.
 
 CI and authors. App builds need ImageMagick for the display icon; the workflows that build
 apps install it when the runner lacks it, and the author guides list it.
+
+## 119. Decision 114 reaches the rest of the apps; flags that are not phases stay flags
+
+2026-12-12, accepted. A second pass applied decision 114 to the places the first one left:
+the shell's embed bridge and camera homing in `main.ts`, the display sleep mask (now derived
+from `device.power`), builder preview staging and the builder workspace, the kit's fold
+tile, and Calculator, Camera, Contacts, Maps, Voice Memos, Notes, Stocks and Weather. Each
+machine has a file of its own and a pure test; working.md's machine index lists them, and
+`window.__duo.phases` reads the shell's embed, homing and power phases under `?debug`.
+
+Not every boolean is a hidden machine. A run-once guard, a one-way switch, an independent
+toggle (a media query, a picker choice, Source open over either mode) and a lone flag
+with nothing to overlap stay plain values: a union there adds a type and no safety. The test
+is whether two flags can be true together with no picture for it, or whether a timer or
+promise can outlive the state that started it.
+
+Behaviour a user can see changes only where main drew a combination with no meaning:
+leaving Build closes the Connection panel (it kept fetching models with the key behind the
+Simulator); Calculator, Contacts, the Voice Memos detail and the Notes editor's menus show
+one menu or sheet at a time, and leaving Math Notes drops Graphs and Ink while entering it
+drops History; a failing Maps search reads "Searching..." through its one automatic retry
+before the failure, where main showed the failure over a retry already running; scrubbing a
+second memo pauses the one playing, where main kept it audible with nothing shown playing.
+The Notes find bar still stays up under a menu, the eraser is remembered between markup
+sessions, and a mic start that resolves after a stop still goes live and stays stoppable,
+as on main. Two cases on main are kept as they were: two Notes rows can each show a menu,
+and a storage echo during a Weather refresh shows the stored forecast until it lands.
