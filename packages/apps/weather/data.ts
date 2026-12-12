@@ -93,8 +93,9 @@ const cache = new Map<string, Entry<Forecast>>()
 function dispatch(id: string, event: EntryEvent<Forecast>) {
   const before = cache.get(id)
   const after = nextEntry(before, event)
-  cache.set(id, after)
-  return after !== before
+  if (after === before) return false
+  if (after) cache.set(id, after)
+  return true
 }
 class OwnerGone extends Error {}
 let requests = 0

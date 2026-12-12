@@ -68,6 +68,12 @@ test('results with no request running change nothing', () => {
   assert.equal(nextEntry(idle, { type: 'cancel', request: 7 }), idle)
 })
 
+test('a result for a place storage dropped mid-request makes no entry', () => {
+  assert.equal(nextEntry<F>(undefined, { type: 'done', request: 7, data: { t: 2 }, at: 2 }), undefined)
+  assert.equal(nextEntry<F>(undefined, { type: 'fail', request: 7, message: 'x' }), undefined)
+  assert.equal(nextEntry<F>(undefined, { type: 'cancel', request: 7 }), undefined)
+})
+
 test('cancel returns to idle without an error', () => {
   const s = run([
     { type: 'start', request: 1, epoch: 1 },

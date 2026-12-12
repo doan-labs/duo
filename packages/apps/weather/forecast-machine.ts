@@ -31,18 +31,23 @@ export type EntryEvent<T> =
   /** What storage holds: the persisted shape has no `loading`. A running request keeps the status. */
   | { type: 'restore'; data?: T; fetched?: number; error?: string }
 
-export function nextEntry<T>(s: Entry<T> | undefined, e: EntryEvent<T>): Entry<T> {
+/**
+ * A result for a place with no entry (storage dropped it mid-request) returns
+ * `undefined` unchanged: no request of its can be running, and a made-up entry
+ * would be persisted over storage as an empty forecast.
+ */
+export function nextEntry<T>(s: Entry<T> | undefined, e: EntryEvent<T>): Entry<T> | undefined {
   const entry: Entry<T> = s ?? { status: { kind: 'idle' } }
   const running = entry.status.kind === 'loading' ? entry.status : null
   switch (e.type) {
     case 'start':
       return { ...entry, status: { kind: 'loading', request: e.request, epoch: e.epoch } }
     case 'done':
-      return running?.request === e.request ? { data: e.data, fetched: e.at, status: { kind: 'idle' } } : entry
+      return running?.request === e.request ? { data: e.data, fetched: e.at, status: { kind: 'idle' } } : s
     case 'fail':
-      return running?.request === e.request ? { ...entry, status: { kind: 'failed', message: e.message } } : entry
+      return running?.request === e.request ? { ...entry, status: { kind: 'failed', message: e.message } } : s
     case 'cancel':
-      return running?.request === e.request ? { ...entry, status: { kind: 'idle' } } : entry
+      return running?.request === e.request ? { ...entry, status: { kind: 'idle' } } : s
     case 'warn':
       return running ? entry : { ...entry, status: { kind: 'failed', message: e.message } }
     case 'restore':
