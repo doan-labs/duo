@@ -9,7 +9,7 @@ import * as stylex from '@stylexjs/stylex'
 import { type ReactNode, useEffect, useReducer, useState } from 'react'
 import type { Contact } from './data.ts'
 import { Blank, Detail } from './detail.tsx'
-import { IDLE, nextEditor } from './editor-machine.ts'
+import { IDLE, nextEditor, subject } from './editor-machine.ts'
 import { ContactForm, ListPicker, NewList } from './form.tsx'
 import { ALL, Directory, inList, Lists, listTitle } from './list.tsx'
 import { blank, useBook, useShared } from './store.ts'
@@ -47,6 +47,14 @@ export const Contacts = ({ os }: { os: Os }) => {
     setLists('')
     setQuery('')
   }
+  const find = (id: string) => (id === me?.id ? me : contacts.find((c) => c.id === id))
+  const picking = editor.kind === 'lists' ? find(editor.id) : undefined
+  // A sheet about a contact that left the book closes, wherever it was deleted.
+  const about = subject(editor)
+  const gone = about !== undefined && !find(about)
+  useEffect(() => {
+    if (gone && about) dispatch({ type: 'gone', id: about })
+  }, [gone, about])
   // The rows of another list may not hold the card that was open; the pane clears rather than keeping a stranger.
   useEffect(() => {
     if (sel && !inList(sel, list) && sel.id !== me?.id) setSelected('')
@@ -94,7 +102,7 @@ export const Contacts = ({ os }: { os: Os }) => {
       onBack={() => setPushed('')}
       onEdit={() => edit(c, false)}
       onToggle={(key) => toggle(c.id, key)}
-      onLists={() => dispatch({ type: 'pick-lists' })}
+      onLists={() => dispatch({ type: 'pick-lists', id: c.id })}
       onDelete={() => onDelete(c)}
       open={os.open}
     />
@@ -118,10 +126,10 @@ export const Contacts = ({ os }: { os: Os }) => {
         onClose={() => dispatch({ type: 'close-edit' })}
       />
       <ListPicker
-        contact={editor.kind === 'lists' && sel ? sel : null}
+        contact={picking ?? null}
         lists={book.lists}
         onChange={save}
-        onAdd={(name) => addList(name, sel?.id)}
+        onAdd={(name) => addList(name, picking?.id)}
         onClose={() => dispatch({ type: 'close-lists' })}
       />
       <NewList
