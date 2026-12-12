@@ -32,7 +32,13 @@ export function updateDisplays(inner: Glass, cover: Glass) {
 }
 // A power change pushes the truth at once: a display-state flip cannot wait for
 // the next rendered frame. device.ts must not import this file (it would be a cycle).
-onPower(emit)
+// Only a flip of the mask emits: asleep to off, or a boot step, shows the same glass.
+let lit = litBy(device.power)
+onPower((power) => {
+  if (litBy(power) === lit) return
+  lit = !lit
+  emit()
+})
 /**
  * Drops DOM focus out of a view no person can see - the same truth `viewInfo`
  * reports to the frame, so hidden covers DOM-hidden, sleep-masked,

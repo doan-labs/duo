@@ -140,3 +140,19 @@ test('the mask emits only on a real transition', () => {
   assert.equal(emits, 2)
   unwatch()
 })
+
+test('power changes that keep the glass dark or lit do not emit', () => {
+  device.wake()
+  device.sleep()
+  let emits = 0
+  const unwatch = observeDisplay(() => emits++)
+  // Asleep to off: dark both ways.
+  device.powerOff()
+  assert.equal(emits, 0)
+  // Off to booting lights the logo: one emit, however many boot steps follow.
+  device.boot()
+  assert.equal(emits, 1)
+  device.wake()
+  assert.equal(emits, 1)
+  unwatch()
+})
