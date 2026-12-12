@@ -5,12 +5,14 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { USDLoader } from 'three/addons/loaders/USDLoader.js'
 import { CSS3DObject, CSS3DRenderer } from 'three/addons/renderers/CSS3DRenderer.js'
 import { buttons } from './buttons.ts'
-import { type Cue, cancel, cue } from './cues.ts'
+import { cancel, cue } from './cues.ts'
 import { booted, busy, device, follow, goHome, lockState, setPose, unlockAll } from './device.ts'
 import { press } from './device-buttons.ts'
 import { hear } from './embed-device.ts'
+import { embedStart, nextEmbed, type Pose } from './embed-machine.ts'
 import { flatPanels } from './flat-panels.ts'
 import { foldClip, panelGone } from './fold-clip.ts'
+import { free, type Homing, nextHoming } from './homing-machine.ts'
 import { mountHud } from './hud.tsx'
 import { isDesktop } from './native.ts'
 import { os } from './os.tsx'
@@ -56,23 +58,8 @@ startBuilderPreview()
 // `{ spots }` to be told where the buttons are on screen, every frame they move.
 // Same-origin only, so the site that ships the shell is the only sender. Registered before the model loads so a
 // message sent at the frame's load event is not lost; the pose waits below.
-type Pose = {
-  deg?: number
-  yaw?: number
-  bg?: string
-  paused?: boolean
-  app?: string
-  arg?: string
-  cue?: Cue
-  hello?: boolean
-  hear?: unknown[]
-  spots?: boolean
-}
-/** An embedding page parks the frame while it is off screen: no render, no GPU time. */
-let paused = false
-/** The page that asked where the buttons are, and what it was last told. */
-let spotsTo: string | null = null
-let spotsSent = ''
+// The bridge's state is one value (embed-machine.ts); a pose sent before the model loads waits in it.
+let embed = embedStart
 const paint = (bg: string | null) => {
   if (bg) document.body.style.background = bg
 }
@@ -82,8 +69,6 @@ const paint = (bg: string | null) => {
 const embedded = parent !== window
 if (embedded) document.body.style.background = 'transparent'
 paint(new URLSearchParams(location.search).get('bg'))
-let pose: ((m: Pose) => void) | null = null
-let queued: Pose | null = null
 // Development runs the site and the shell on two localhost ports; that pair is the one exception.
 const local = (o: string) => location.hostname === 'localhost' && new URL(o).hostname === 'localhost'
 /** False until the first frame the phone is drawn in; the scene fades in there. */
@@ -101,14 +86,9 @@ addEventListener('message', (e: MessageEvent<Pose>) => {
   // hidden for good, so the state is repeated on request.
   if (e.data.hello) announce(shown ? { ready: true } : { live: true })
   if (typeof e.data.bg === 'string') paint(e.data.bg)
-  if (typeof e.data.paused === 'boolean') paused = e.data.paused
   if (Array.isArray(e.data.hear)) hear(e.data.hear, e.origin)
-  if (typeof e.data.spots === 'boolean') {
-    spotsTo = e.data.spots ? e.origin : null
-    spotsSent = ''
-  }
-  if (pose) pose(e.data)
-  else queued = { ...queued, ...e.data }
+  embed = nextEmbed(embed, { type: 'message', data: e.data, origin: e.origin })
+  if (embed.phase === 'ready') pose(e.data)
 })
 // The embedder cannot rely on the frame's load event: a frame that starts from
 // server-rendered HTML can be loaded before the page's React has attached a
@@ -628,7 +608,7 @@ resize()
 // 180 open). Deep links and headless renders pin state with ?deg=&yaw=<radians>.
 const q = new URLSearchParams(location.search)
 /** Reset pressed: the camera eases back to EYE until a drag takes over. */
-let homing = false
+let homing: Homing = free
 const hud = mountHud(
   {
     angle: (v) => {
@@ -649,7 +629,7 @@ const hud = mountHud(
       // Back to the front view: yaw unwinds the short way, the camera eases home.
       targetYaw = 0
       hud.yaw(0)
-      homing = true
+      homing = nextHoming(homing, 'reset')
       saveView({ yaw: 0, az: 0, pol: Math.PI / 2, dist: EYE.z })
     },
     spin: (on) => saveView({ spin: on })
@@ -658,7 +638,7 @@ const hud = mountHud(
 )
 controls.addEventListener('start', () => {
   hud.hideHint()
-  homing = false
+  homing = nextHoming(homing, 'drag')
 })
 // Orbit or zoom settled, drag or wheel alike: damping keeps the camera moving
 // past 'end', so the write trails 'change' until the pose actually rests.
@@ -695,13 +675,13 @@ const HANDOVER = 40
 /** The display the hinge is heading to leads: a launch that comes with a new pose lands where it will be seen. */
 const lead = () => follow(targetAngle > HANDOVER)
 
-// The pose half of the embed bridge, now that the numbers exist; a message
-// that arrived during the model load is applied here.
-pose = (m) => {
+// The pose half of the embed bridge, now that the numbers exist; messages that
+// arrived during the model load are applied below, once, merged.
+function pose(m: Pose) {
   if (typeof m.deg === 'number') setAngle(m.deg)
   if (typeof m.yaw === 'number') {
     // A page turns the phone to face its reader, which only holds from the front: a new yaw brings the camera home.
-    homing ||= m.yaw !== targetYaw
+    if (m.yaw !== targetYaw) homing = nextHoming(homing, 'turn')
     targetYaw = m.yaw
     hud.yaw(targetYaw)
   }
@@ -734,7 +714,11 @@ function stage(m: Pose) {
   }
   if (m.cue) cue(m.cue)
 }
-if (queued) pose(queued)
+if (embed.phase === 'loading') {
+  const { queued } = embed
+  embed = nextEmbed(embed, { type: 'ready' })
+  if (Object.keys(queued).length) pose(queued)
+}
 
 if (q.has('debug')) {
   Object.assign(window, {
@@ -823,7 +807,7 @@ const smooth = (x: number) => x * x * (3 - 2 * x)
 let coverTouch = true
 let last = performance.now()
 renderer.setAnimationLoop((now) => {
-  if (paused) {
+  if (embed.paused) {
     last = now
     return
   }
@@ -836,9 +820,9 @@ renderer.setAnimationLoop((now) => {
   // Not while the boot screen is up: the phone turns once the OS is on the glass.
   if (hud.spinning() && booted()) targetYaw += 0.004
   hud.angle(angle)
-  if (homing) {
+  if (homing.kind === 'homing') {
     camera.position.lerp(EYE, k)
-    homing = camera.position.distanceTo(EYE) > 0.01
+    if (camera.position.distanceTo(EYE) <= 0.01) homing = nextHoming(homing, 'arrived')
   }
 
   bend.value = ((180 - angle) / 180) * Math.PI
@@ -871,11 +855,13 @@ renderer.setAnimationLoop((now) => {
   frame()
   hud.orbit(controls.getAzimuthalAngle(), controls.getPolarAngle(), controls.getDistance(), yaw)
   renderer.render(scene, camera)
-  if (spotsTo) {
+  if (embed.spots) {
     const spots = hardware.spots()
-    const now = JSON.stringify(spots)
-    if (now !== spotsSent) parent.postMessage({ spots }, spotsTo)
-    spotsSent = now
+    const json = JSON.stringify(spots)
+    if (json !== embed.spots.sent) {
+      parent.postMessage({ spots }, embed.spots.to)
+      embed = nextEmbed(embed, { type: 'spots-sent', json })
+    }
   }
   // A DOM panel has no depth test and can't bend, so a panel stands in for the
   // bake only where the bake cannot draw what is up: the inner one flat, or
