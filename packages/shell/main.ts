@@ -722,7 +722,21 @@ if (embed.phase === 'loading') {
 
 if (q.has('debug')) {
   Object.assign(window, {
-    __duo: { bend, phone, renderer, scene, camera, controls, screens, press: hardware.press, device }
+    __duo: {
+      bend,
+      phone,
+      renderer,
+      scene,
+      camera,
+      controls,
+      screens,
+      press: hardware.press,
+      device,
+      // A getter, so a test reads the live phase rather than the one at boot.
+      get phases() {
+        return { embed: embed.phase, homing: homing.kind, power: device.power.kind }
+      }
+    }
   })
 }
 const dir = new THREE.Vector3()
