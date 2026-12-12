@@ -54,10 +54,12 @@ export const Calculator = (_: { os: Os }) => {
   const [overlay, send] = useReducer(nextOverlay, NO_OVERLAY)
   const histOpen = overlay.kind === 'history'
   const menuOpen = overlay.kind === 'menu'
-  const graphOpen = overlay.kind === 'graph'
-  const ink = overlay.kind === 'ink'
-
   const mode = modeKv.value
+  // The reducer already drops these on leaving Math Notes; gating the render too
+  // keeps a future open from any other site from drawing them over Basic.
+  const graphOpen = overlay.kind === 'graph' && mode === 'notes'
+  const ink = overlay.kind === 'ink' && mode === 'notes'
+
   const setMode = modeKv.set
   // The mode also changes from the other display's menu, so the overlays that
   // belong to the old mode are dropped here (during render, so no frame shows
