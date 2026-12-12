@@ -23,7 +23,7 @@ import * as stylex from '@stylexjs/stylex'
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { daysLeft, type Folder, longStamp, type Note, recovered, type TextStyle, textOf, uid } from './data.ts'
 import { Editor, type EditorApi, type EditState } from './doc.tsx'
-import { nextMarkup } from './markup-machine.ts'
+import { MARKUP_OFF, nextMarkup } from './markup-machine.ts'
 import { NO_OVERLAY, nextOverlay } from './overlay-machine.ts'
 import { type Stroke, useDoc, useFolders, useMarkup, useNotes } from './store.ts'
 
@@ -96,15 +96,15 @@ function NoteBody({
   const isDeleted = !!note.deleted
   const readOnly = isDeleted
 
-  // The one menu, sheet or find bar open over the note; opening another ends the first.
-  const [overlay, send] = useReducer(nextOverlay, NO_OVERLAY)
-  const aa = overlay.kind === 'aa'
-  const dots = overlay.kind === 'dots'
-  const moving = overlay.kind === 'moving'
-  const photos = overlay.kind === 'photos'
-  const finding = overlay.kind === 'find'
-  const findQ = overlay.kind === 'find' ? overlay.q : ''
-  const match = overlay.kind === 'find' ? overlay : { n: 0, at: 0 }
+  // The one menu or sheet open over the note, and the find bar beside it.
+  const [{ surface, find }, send] = useReducer(nextOverlay, NO_OVERLAY)
+  const aa = surface.kind === 'aa'
+  const dots = surface.kind === 'dots'
+  const moving = surface.kind === 'moving'
+  const photos = surface.kind === 'photos'
+  const finding = find.kind === 'open'
+  const findQ = find.kind === 'open' ? find.q : ''
+  const match = find.kind === 'open' ? find : { n: 0, at: 0 }
   const [copied, setCopied] = useState(false)
 
   // find in note
@@ -113,7 +113,7 @@ function NoteBody({
     if (finding) send({ type: 'found', n: doc.blocks.length ? (api.current?.find(findQ) ?? 0) : 0 })
   }, [findQ, doc, finding])
   useEffect(() => {
-    // The highlights belong to the bar, however it ends: Done, Escape, or another overlay opening.
+    // The highlights belong to the bar, however it ends: Done, Escape, or the editor unmounting.
     if (finding) return () => api.current?.clearFind()
   }, [finding])
   const jump = (d: 1 | -1) => {
@@ -602,9 +602,9 @@ const blobFrom = (src: string): Blob => {
 
 function MarkupLayer({ note, readOnly }: { note: Note; readOnly?: boolean }) {
   const { strokes, put } = useMarkup(note)
-  const [tool, send] = useReducer(nextMarkup, 'off')
-  const marking = tool !== 'off'
-  const erase = tool === 'erase'
+  const [tool, send] = useReducer(nextMarkup, MARKUP_OFF)
+  const marking = tool.kind !== 'off'
+  const erase = tool.kind === 'erase'
   const [pen, setPen] = useState(0)
   const [wide2, setWide2] = useState(0)
   const palette = usePresence(marking)

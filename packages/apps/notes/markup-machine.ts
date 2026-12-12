@@ -1,9 +1,10 @@
 // The markup tool as one value instead of a `marking` flag beside an `erase`
-// flag (decisions.md 114). Erase only exists while markup is on, so leaving
-// markup forgets it: the next session starts with the pen, whose colour and
-// width are kept separately.
+// flag (decisions.md 114). Off remembers the tool it left, so reopening markup
+// after Done picks up with the eraser if that is what the user had, as the pen's
+// colour and width are kept.
 
-export type Markup = 'off' | 'draw' | 'erase'
+export type Tool = 'draw' | 'erase'
+export type Markup = { kind: 'off'; last: Tool } | { kind: Tool }
 
 export type MarkupEvent =
   /** The floating pencil button. */
@@ -15,15 +16,17 @@ export type MarkupEvent =
   /** A pen colour or stroke width was picked, which leaves the eraser. */
   | 'pick-pen'
 
+export const MARKUP_OFF: Markup = { kind: 'off', last: 'draw' }
+
 export function nextMarkup(s: Markup, e: MarkupEvent): Markup {
   switch (e) {
     case 'toggle':
-      return s === 'off' ? 'draw' : 'off'
+      return s.kind === 'off' ? { kind: s.last } : { kind: 'off', last: s.kind }
     case 'done':
-      return 'off'
+      return s.kind === 'off' ? s : { kind: 'off', last: s.kind }
     case 'toggle-erase':
-      return s === 'erase' ? 'draw' : s === 'draw' ? 'erase' : s
+      return s.kind === 'off' ? s : { kind: s.kind === 'erase' ? 'draw' : 'erase' }
     case 'pick-pen':
-      return s === 'erase' ? 'draw' : s
+      return s.kind === 'erase' ? { kind: 'draw' } : s
   }
 }
