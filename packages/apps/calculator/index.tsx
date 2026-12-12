@@ -10,7 +10,7 @@ import { useJSON } from '@doan-labs/duo-sdk/react.ts'
 import { Menu, Screen, useWide } from '@doan-labs/duo-uikit'
 import { Sym } from '@doan-labs/duo-uikit/sym.tsx'
 import * as stylex from '@stylexjs/stylex'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { ERROR, memPress, press } from './calc-state.ts'
 import { Convert } from './convert.tsx'
 import { fmt } from './engine.ts'
@@ -19,6 +19,7 @@ import { History } from './history.tsx'
 import { Ink } from './ink.tsx'
 import { Pad } from './keypad.tsx'
 import { Notes, useNoteEval } from './notes.tsx'
+import { NO_OVERLAY, nextOverlay } from './overlay-machine.ts'
 import {
   type CalcState,
   type ConvertState,
@@ -50,13 +51,22 @@ export const Calculator = (_: { os: Os }) => {
   const notes = useJSON<NotesDoc>(os.storage, K_NOTES, EMPTY_NOTES)
   const graphs = useJSON<GraphEq[]>(os.storage, K_GRAPHS, [])
   const fx = useJSON<FxTable | null>(os.storage, K_FX, null)
-  const [histOpen, setHistOpen] = useState(false)
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [graphOpen, setGraphOpen] = useState(false)
-  const [ink, setInk] = useState(false)
+  const [overlay, send] = useReducer(nextOverlay, NO_OVERLAY)
+  const histOpen = overlay.kind === 'history'
+  const menuOpen = overlay.kind === 'menu'
+  const graphOpen = overlay.kind === 'graph'
+  const ink = overlay.kind === 'ink'
 
   const mode = modeKv.value
   const setMode = modeKv.set
+  // The mode also changes from the other display's menu, so the overlays that
+  // belong to the old mode are dropped here (during render, so no frame shows
+  // the pad over Basic) rather than in the menu's handler.
+  const [seenMode, setSeenMode] = useState(mode)
+  if (seenMode !== mode) {
+    setSeenMode(mode)
+    send({ type: 'mode', notes: mode === 'notes' })
+  }
   const rad = !pad.value.deg
   const noteEval = useNoteEval(notes.value.lines, rad)
 
@@ -102,7 +112,7 @@ export const Calculator = (_: { os: Os }) => {
 
   const addGraph = (g: GraphEq) => {
     if (!graphs.value.some((x) => x.expr === g.expr && x.lhs === g.lhs)) graphs.set([...graphs.value, g])
-    setGraphOpen(true)
+    send({ type: 'open', overlay: 'graph' })
   }
 
   const inkText = (t: string) => {
@@ -127,7 +137,7 @@ export const Calculator = (_: { os: Os }) => {
             {...stylex.props(styles.tool, menuOpen && styles.toolOn)}
             aria-label="Calculator modes"
             aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((v) => !v)}
+            onClick={() => send({ type: 'toggle', overlay: 'menu' })}
           >
             <Sym name="keypad" size={16} />
           </button>
@@ -137,7 +147,7 @@ export const Calculator = (_: { os: Os }) => {
                 type="button"
                 {...stylex.props(styles.tool, ink && styles.toolOn)}
                 aria-label="Ink input"
-                onClick={() => setInk((v) => !v)}
+                onClick={() => send({ type: 'toggle', overlay: 'ink' })}
               >
                 <Sym name="handwriting" size={16} />
               </button>
@@ -146,7 +156,7 @@ export const Calculator = (_: { os: Os }) => {
                 // No on state: the glass sheet covers this button and blurs an orange one into a smudge.
                 {...stylex.props(styles.tool)}
                 aria-label="Graphs"
-                onClick={() => setGraphOpen((v) => !v)}
+                onClick={() => send({ type: 'toggle', overlay: 'graph' })}
               >
                 <Sym name="grid" size={16} />
               </button>
@@ -159,7 +169,7 @@ export const Calculator = (_: { os: Os }) => {
               type="button"
               {...stylex.props(styles.tool)}
               aria-label="History"
-              onClick={() => setHistOpen((v) => !v)}
+              onClick={() => send({ type: 'toggle', overlay: 'history' })}
             >
               <Sym name="clockSym" size={16} />
             </button>
@@ -175,7 +185,12 @@ export const Calculator = (_: { os: Os }) => {
         <Notes doc={notes.value} rad={rad} graphs={graphs.value} onDoc={notes.set} onGraph={addGraph} />
       )}
 
-      <Menu open={menuOpen} onClose={() => setMenuOpen(false)} items={menu} xstyle={styles.modeMenu} />
+      <Menu
+        open={menuOpen}
+        onClose={() => send({ type: 'close', overlay: 'menu' })}
+        items={menu}
+        xstyle={styles.modeMenu}
+      />
       <History
         open={histOpen}
         entries={hist.value}
@@ -190,21 +205,21 @@ export const Calculator = (_: { os: Os }) => {
             expr: '',
             curInExpr: false
           })
-          setHistOpen(false)
+          send({ type: 'close', overlay: 'history' })
         }}
         onDel={(i) => hist.set(hist.value.filter((_, j) => j !== i))}
         onClear={() => hist.set([])}
-        onClose={() => setHistOpen(false)}
+        onClose={() => send({ type: 'close', overlay: 'history' })}
       />
       <Graphs
-        open={graphOpen && mode === 'notes'}
+        open={graphOpen}
         eqs={graphs.value}
         scope={noteEval.scope}
         rad={rad}
         onRemove={(id) => graphs.set(graphs.value.filter((g) => g.id !== id))}
-        onClose={() => setGraphOpen(false)}
+        onClose={() => send({ type: 'close', overlay: 'graph' })}
       />
-      {mode === 'notes' && ink && <Ink onText={inkText} onClose={() => setInk(false)} />}
+      {ink && <Ink onText={inkText} onClose={() => send({ type: 'close', overlay: 'ink' })} />}
     </Screen>
   )
 }
