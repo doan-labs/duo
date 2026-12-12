@@ -17,9 +17,10 @@ import {
   weight
 } from '@doan-labs/duo-uikit/tokens.stylex.ts'
 import * as stylex from '@stylexjs/stylex'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useReducer, useState } from 'react'
 import type { Folder, Note } from './data.ts'
 import { TagGlyph, TrashBadge } from './glyphs.tsx'
+import { nextRow } from './row-menu-machine.ts'
 import { destOf, useFolders, useGo, useNotes, usePath, useTags } from './store.ts'
 
 const live = (notes: Note[]) => notes.filter((n) => !n.deleted)
@@ -220,22 +221,21 @@ function Row({
 function FolderRow({ folder, count, on, pick }: { folder: Folder; count: number; on: boolean; pick: () => void }) {
   const { rename, remove } = useFolders()
   const { notes, put } = useNotes()
-  const [menu, setMenu] = useState(false)
-  const [naming, setNaming] = useState(false)
-  if (naming) {
+  const [row, send] = useReducer(nextRow<'naming'>, { kind: 'none' })
+  if (row.kind === 'naming') {
     return (
       <NamingRow
         initial={folder.name}
         onDone={(name) => {
-          setNaming(false)
+          send('close')
           rename(folder, name.trim())
         }}
-        onCancel={() => setNaming(false)}
+        onCancel={() => send('close')}
       />
     )
   }
   const items: MenuEntry[] = [
-    { label: 'Rename', icon: 'document', onSelect: () => setNaming(true) },
+    { label: 'Rename', icon: 'document', onSelect: () => send({ choose: 'naming' }) },
     'separator',
     {
       label: 'Delete Folder',
@@ -249,16 +249,22 @@ function FolderRow({ folder, count, on, pick }: { folder: Folder; count: number;
   ]
   return (
     <span {...stylex.props(styles.rowWrap)}>
-      <Row name={folder.name} count={count} on={on} pick={pick} ctx={() => setMenu(true)} />
+      <Row name={folder.name} count={count} on={on} pick={pick} ctx={() => send('open-menu')} />
       <button
         type="button"
         {...stylex.props(styles.rowMenu, shared.press)}
-        onClick={() => setMenu(true)}
+        onClick={() => send('open-menu')}
         aria-label={`${folder.name} actions`}
       >
         <Sym name="ellipsis" size={13} />
       </button>
-      <Menu open={menu} onClose={() => setMenu(false)} items={items} size={14} xstyle={[styles.rowMenuPop]} />
+      <Menu
+        open={row.kind === 'menu'}
+        onClose={() => send('close-menu')}
+        items={items}
+        size={14}
+        xstyle={[styles.rowMenuPop]}
+      />
     </span>
   )
 }

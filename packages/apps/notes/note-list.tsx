@@ -20,10 +20,11 @@ import {
   weight
 } from '@doan-labs/duo-uikit/tokens.stylex.ts'
 import * as stylex from '@stylexjs/stylex'
-import { useMemo, useState } from 'react'
+import { useMemo, useReducer } from 'react'
 import { group, groupDeleted, hasAttachment, type Note, parse, previewOf, recovered, sorted, stamp } from './data.ts'
 import { MoveSheet } from './editor.tsx'
 import { ClipGlyph } from './glyphs.tsx'
+import { nextRow } from './row-menu-machine.ts'
 import { type Dest, useFolders, useNotes, useSort, useView } from './store.ts'
 
 /** The notes a destination lists: the bin gets deleted ones, a tag filters by it. */
@@ -113,7 +114,7 @@ export function NoteList({
 function useNoteMenu(note: Note) {
   const { put, remove } = useNotes()
   const { folders, add } = useFolders()
-  const [moving, setMoving] = useState(false)
+  const [row, send] = useReducer(nextRow<'moving'>, { kind: 'none' })
   const items: MenuEntry[] = note.deleted
     ? [
         { label: 'Recover', icon: 'undo', onSelect: () => put(recovered(note, folders)) },
@@ -135,7 +136,7 @@ function useNoteMenu(note: Note) {
           }
         },
         'separator',
-        { label: 'Move to…', icon: 'folder', onSelect: () => setMoving(true) },
+        { label: 'Move to…', icon: 'folder', onSelect: () => send({ choose: 'moving' }) },
         'separator',
         {
           label: 'Move to Recently Deleted',
@@ -148,28 +149,33 @@ function useNoteMenu(note: Note) {
       ]
   const sheet = (
     <MoveSheet
-      open={moving}
-      onClose={() => setMoving(false)}
+      open={row.kind === 'moving'}
+      onClose={() => send('close')}
       note={note}
       folders={folders}
       onPick={(f) => {
         put({ ...note, folder: f })
-        setMoving(false)
+        send('close')
       }}
       onNew={(name) => {
         put({ ...note, folder: add(name).id })
-        setMoving(false)
+        send('close')
       }}
     />
   )
-  return { items, sheet }
+  return {
+    items,
+    sheet,
+    menuOpen: row.kind === 'menu',
+    openMenu: () => send('open-menu'),
+    closeMenu: () => send('close-menu')
+  }
 }
 
 function NoteRow({ note: n, q, sel, onPick }: { note: Note; q: string; sel?: string; onPick: (n: Note) => void }) {
   const kv = useKV(os.storage, `note:${n.id}`)
   const doc = useMemo(() => parse(kv.value ?? undefined), [kv.value])
-  const [menu, setMenu] = useState(false)
-  const { items, sheet } = useNoteMenu(n)
+  const { items, sheet, menuOpen, openMenu, closeMenu } = useNoteMenu(n)
   const title = n.title || 'New Note'
   const preview = n.locked ? 'Locked' : previewOf(doc) || 'No additional text'
   if (
@@ -188,7 +194,7 @@ function NoteRow({ note: n, q, sel, onPick }: { note: Note; q: string; sel?: str
         onClick={() => onPick(n)}
         onContextMenu={(e) => {
           e.preventDefault()
-          setMenu(true)
+          openMenu()
         }}
       >
         <span {...stylex.props(styles.liTx)}>
@@ -212,13 +218,13 @@ function NoteRow({ note: n, q, sel, onPick }: { note: Note; q: string; sel?: str
         {...stylex.props(styles.rowMenu, shared.press)}
         onClick={(e) => {
           e.stopPropagation()
-          setMenu(true)
+          openMenu()
         }}
         aria-label={`${title} actions`}
       >
         <Sym name="ellipsis" size={13} />
       </button>
-      <Menu open={menu} onClose={() => setMenu(false)} items={items} size={14} xstyle={[styles.rowMenuPop]} />
+      <Menu open={menuOpen} onClose={closeMenu} items={items} size={14} xstyle={[styles.rowMenuPop]} />
       {sheet}
     </span>
   )
@@ -228,8 +234,7 @@ function NoteRow({ note: n, q, sel, onPick }: { note: Note; q: string; sel?: str
 function NoteCard({ note: n, q, sel, onPick }: { note: Note; q: string; sel?: string; onPick: (n: Note) => void }) {
   const kv = useKV(os.storage, `note:${n.id}`)
   const doc = useMemo(() => parse(kv.value ?? undefined), [kv.value])
-  const [menu, setMenu] = useState(false)
-  const { items, sheet } = useNoteMenu(n)
+  const { items, sheet, menuOpen, openMenu, closeMenu } = useNoteMenu(n)
   const title = n.title || 'New Note'
   if (q && !previewOf(doc).toLowerCase().includes(q.toLowerCase()) && !title.toLowerCase().includes(q.toLowerCase()))
     return null
@@ -241,7 +246,7 @@ function NoteCard({ note: n, q, sel, onPick }: { note: Note; q: string; sel?: st
         onClick={() => onPick(n)}
         onContextMenu={(e) => {
           e.preventDefault()
-          setMenu(true)
+          openMenu()
         }}
       >
         <b {...stylex.props(styles.cardTitle)}>
@@ -259,7 +264,7 @@ function NoteCard({ note: n, q, sel, onPick }: { note: Note; q: string; sel?: st
           {hasAttachment(doc) && <ClipGlyph size={10} />}
         </span>
       </button>
-      <Menu open={menu} onClose={() => setMenu(false)} items={items} size={14} xstyle={[styles.rowMenuPop]} />
+      <Menu open={menuOpen} onClose={closeMenu} items={items} size={14} xstyle={[styles.rowMenuPop]} />
       {sheet}
     </span>
   )
