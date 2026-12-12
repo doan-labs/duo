@@ -6,8 +6,8 @@
 //        -> waiting(commit) -> ready
 //   any busy stage -> unwinding -> failed
 //
-// `gen` counts builds. A newer `begin` supersedes whatever is in flight, and every later
-// event from the older build carries the old gen, so it is ignored. What a stage holds
+// `gen` counts builds. A `begin` while a build is busy is refused, and an event from an
+// earlier build carries the old gen, so it is ignored. What a stage holds
 // (object URL, the checkpoint, the development entry to put back) lives inside its variant,
 // and leaving the stage hands it to the driver as effects, so cleanup has one home.
 import type { Checkpoint, StoredRelease } from './database.ts'
@@ -66,34 +66,29 @@ const same = (stage: Stage): Transition => ({ stage, effects: [] })
 export const isBusy = (stage: Stage) =>
   stage.kind === 'staging' || stage.kind === 'waiting' || stage.kind === 'unwinding'
 
-/** What leaving a busy stage must give back. A newer build recovers the durable data itself. */
-function leave(stage: Stage, why: 'fail' | 'supersede'): Effect[] {
-  const fail = why === 'fail'
+/** What a failure in a busy stage must give back. */
+function unwind(stage: Stage): Effect[] {
   if (stage.kind === 'staging' && stage.step === 'install')
-    return fail
-      ? [
-          { type: 'close', id: stage.id },
-          { type: 'restore-development', id: stage.id, previous: stage.previous, reopen: true }
-        ]
-      : []
+    return [
+      { type: 'close', id: stage.id },
+      { type: 'restore-development', id: stage.id, previous: stage.previous, reopen: true }
+    ]
   if (stage.kind !== 'waiting') return []
-  const effects: Effect[] = [{ type: 'abort' }]
-  if (fail) {
-    effects.push({ type: 'close', id: stage.id })
-    effects.push({ type: 'restore-data', id: stage.id, checkpoint: stage.checkpoint, previous: stage.previous })
-  }
-  effects.push({ type: 'revoke', src: stage.src })
-  effects.push({ type: 'restore-development', id: stage.id, previous: stage.previous, reopen: fail })
-  return effects
+  return [
+    { type: 'abort' },
+    { type: 'close', id: stage.id },
+    { type: 'restore-data', id: stage.id, checkpoint: stage.checkpoint, previous: stage.previous },
+    { type: 'revoke', src: stage.src },
+    { type: 'restore-development', id: stage.id, previous: stage.previous, reopen: true }
+  ]
 }
 
 export function next(stage: Stage, event: Event): Transition {
+  // The preview contract refuses overlapping activations, so a build never replaces one in flight:
+  // a half-written install would otherwise have no owner to undo it.
   if (event.type === 'begin')
-    return {
-      stage: { kind: 'staging', gen: stage.gen + 1, id: event.id, step: 'verify' },
-      effects: leave(stage, 'supersede')
-    }
-  // Anything from a superseded build lands here: its gen is no longer current.
+    return isBusy(stage) ? same(stage) : same({ kind: 'staging', gen: stage.gen + 1, id: event.id, step: 'verify' })
+  // A late event from an earlier build carries an old gen.
   if (event.gen !== stage.gen) return same(stage)
   switch (event.type) {
     case 'verified':
@@ -128,7 +123,7 @@ export function next(stage: Stage, event: Event): Transition {
       if (stage.kind !== 'staging' && stage.kind !== 'waiting') return same(stage)
       return {
         stage: { kind: 'unwinding', gen: stage.gen, step: stage.step, message: event.message },
-        effects: leave(stage, 'fail')
+        effects: unwind(stage)
       }
     case 'unwound':
       return stage.kind === 'unwinding'

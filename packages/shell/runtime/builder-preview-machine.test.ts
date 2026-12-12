@@ -96,45 +96,32 @@ test('events out of order or for another phase change nothing', () => {
   assert.equal(to(ready, { type: 'fail', gen: 1, message: 'late' }).stage, ready)
 })
 
-test('a newer build while an older one waits drops the older result and revokes its URL', () => {
-  const previous = entry('blob:live')
-  const waiting = step(
-    idle,
-    { type: 'begin', id: ID },
-    { type: 'verified', gen: 1, previous },
-    { type: 'installed', gen: 1, src: 'blob:older', checkpoint: saved },
-    { type: 'launched', gen: 1 }
-  )
-  const map = new Map<string, Entry>([[ID, entry('blob:older')]])
-  const newer = to(waiting, { type: 'begin', id: ID })
-  assert.deepEqual(newer.stage, { kind: 'staging', gen: 2, id: ID, step: 'verify' })
-  // It does not close the app or roll back data: the newer build tears down and recovers the pending checkpoint itself.
-  assert.deepEqual(newer.effects, [
-    { type: 'abort' },
-    { type: 'revoke', src: 'blob:older' },
-    { type: 'restore-development', id: ID, previous, reopen: false }
-  ])
-  assert.deepEqual(run(newer.effects, map), ['blob:older'])
-  assert.equal(map.get(ID), previous)
-  // The older build's late results carry gen 1 and are dropped, however far along it was.
-  for (const event of [
-    { type: 'app-ready', gen: 1 },
-    { type: 'committed', gen: 1 },
-    { type: 'fail', gen: 1, message: 'cancelled' },
-    { type: 'unwound', gen: 1 }
-  ] as Event[]) {
-    const result = to(newer.stage, event)
-    assert.equal(result.stage, newer.stage, event.type)
+test('a build is refused while another is verifying, installing, waiting or unwinding', () => {
+  const verifying = step(idle, { type: 'begin', id: ID })
+  const installing = step(verifying, { type: 'verified', gen: 1 })
+  const waiting = step(installing, { type: 'installed', gen: 1, src: 'blob:a', checkpoint: saved })
+  const unwinding = step(waiting, { type: 'fail', gen: 1, message: 'x' })
+  for (const busy of [verifying, installing, waiting, unwinding]) {
+    const result = to(busy, { type: 'begin', id: ID })
+    assert.equal(result.stage, busy, busy.kind)
     assert.deepEqual(result.effects, [])
   }
 })
 
-test('a newer build over an older one still installing has nothing to release', () => {
-  const installing = step(idle, { type: 'begin', id: ID }, { type: 'verified', gen: 1 })
-  assert.deepEqual(to(installing, { type: 'begin', id: ID }).effects, [])
-  // The older install finishing later is refused, so it mints no URL the stage knows about.
-  const newer = to(installing, { type: 'begin', id: ID }).stage
-  assert.equal(to(newer, { type: 'installed', gen: 1, src: 'blob:late', checkpoint: saved }).stage, newer)
+test('events from an earlier build are ignored by the next one', () => {
+  const failed = step(
+    idle,
+    { type: 'begin', id: ID },
+    { type: 'fail', gen: 1, message: 'x' },
+    { type: 'unwound', gen: 1 }
+  )
+  const second = step(failed, { type: 'begin', id: ID }, { type: 'verified', gen: 2 })
+  for (const event of [
+    { type: 'installed', gen: 1, src: 'blob:late', checkpoint: saved },
+    { type: 'fail', gen: 1, message: 'late' },
+    { type: 'unwound', gen: 1 }
+  ] as Event[])
+    assert.equal(to(second, event).stage, second, event.type)
 })
 
 test('failure in the install transaction lands on failed(install) and leaves no development entry', () => {

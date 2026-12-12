@@ -14,7 +14,6 @@ import {
   applyDevelopment,
   type Effect,
   type Entry,
-  isBusy,
   next,
   type Stage,
   type Event as StageEvent
@@ -196,21 +195,15 @@ export function startBuilderPreview() {
   }
   async function activate(request: PreviewRequest) {
     // `begin` lands before the first await, so the stage is busy the moment the message is handled.
-    const begun = send({ type: 'begin', id: previewId(request.project) })
+    // Refused here, before `try`, so the failure path never unwinds the build that is running.
+    if (!send({ type: 'begin', id: previewId(request.project) }).accepted)
+      throw new Error('Another revision is starting')
     const gen = stage.gen
-    // A newer build supersedes this one; every await below checks before it writes.
-    const live = () => {
-      if (stage.gen !== gen) throw new Error('A newer revision replaced this one')
-    }
     try {
-      await perform(begun.effects)
       work = new AbortController()
       const bundle = await verify(request.bundle)
-      live()
       await bootRegistry()
-      live()
       const id = await selectProject(request.project)
-      live()
       const pendingKey = `builder:pending:${id}`
       const currentKey = `builder:current:${id}`
       const restoreData = request.restore
@@ -218,13 +211,11 @@ export function startBuilderPreview() {
             read<Checkpoint>(tx, 'checkpoints', [id, request.revision])
           )
         : undefined
-      live()
       if (request.restore && !restoreData) throw new Error('This revision has no saved data checkpoint')
       const previous = development.get(id)
       // Flush removal before revocation so React cannot attach an old view after the checkpoint.
       flushSync(goHome)
       await closeSession(id)
-      live()
       send({ type: 'verified', gen, previous })
       let checkpoint: Checkpoint | undefined
       await appLock(id, async () => {
@@ -264,7 +255,8 @@ export function startBuilderPreview() {
             tx.objectStore('checkpoints').delete([id, key])
         })
       })
-      live()
+      // Nothing may throw between the commit above and `installed`: until it lands, a failure
+      // unwinds as if nothing durable were written, leaving the pending mark and restored data.
       const src = URL.createObjectURL(new Blob([bundle.html], { type: 'text/html' }))
       send({ type: 'installed', gen, src, checkpoint: checkpoint! })
       development.set(id, { bundle, src })
@@ -272,23 +264,19 @@ export function startBuilderPreview() {
       const started = waitForApp(id, bundle.release.build.hash, work.signal)
       void started.catch(() => {})
       await refreshRegistry()
-      live()
       device.wake()
       unlockAll()
       device.open(id)
       send({ type: 'launched', gen })
       await started
-      live()
       send({ type: 'app-ready', gen })
       await transaction(['marks'], 'readwrite', async (tx) => {
         tx.objectStore('marks').delete(pendingKey)
         await put(tx, 'marks', currentKey, request.revision)
       })
-      live()
       current = { id, revision: request.revision }
       await perform(send({ type: 'committed', gen }).effects)
     } catch (error) {
-      // A superseded build holds nothing: the newer build's `begin` already released it.
       const failed = send({ type: 'fail', gen, message: String((error as Error).message) })
       if (failed.accepted)
         try {
@@ -317,11 +305,6 @@ export function startBuilderPreview() {
     )
       return
     latest = request.sequence
-    // The contract refuses overlapping activations, so the machine's supersede path stays a backstop.
-    if (isBusy(stage)) {
-      reply(request.sequence, 'error', 'Another revision is starting')
-      return
-    }
     void activate(request)
       .then(() => reply(request.sequence, 'ready'))
       .catch((error) => reply(request.sequence, 'error', String(error.message).slice(0, 500)))
