@@ -8,6 +8,7 @@ import * as stylex from '@stylexjs/stylex'
 import { Liveline } from 'liveline'
 import { type ReactNode, useEffect, useMemo, useRef } from 'react'
 import type { Point } from './data.ts'
+import { type Fetch, isLoading } from './fetch-machine.ts'
 import { styles } from './styles.ts'
 
 /** The canvas itself, for the site's blog post that plays this chart live. */
@@ -88,13 +89,14 @@ export function Live({
   pts,
   px,
   prev,
-  loading,
+  status,
   onHover
 }: {
   pts: Point[]
   px?: number
   prev?: number
-  loading?: boolean
+  /** The series' fetch phase; the skeleton look follows from it, with no second flag. */
+  status: Fetch<Point[]>
   onHover: (p: Point | null) => void
 }) {
   const data = useMemo(() => pts.map((p) => ({ time: p.t / 1000, value: p.c })), [pts])
@@ -113,7 +115,7 @@ export function Live({
       {chart}
     </div>
   )
-  if (loading && !last) return wrap(<Liveline data={[]} value={0} theme="dark" loading emptyText="" />)
+  if (isLoading(status) && !last) return wrap(<Liveline data={[]} value={0} theme="dark" loading emptyText="" />)
   if (!first || !last) return wrap(<Liveline data={[]} value={0} theme="dark" emptyText="Chart unavailable" />)
   const lo = Math.min(...pts.map((p) => p.c))
   const hi = Math.max(...pts.map((p) => p.c))
