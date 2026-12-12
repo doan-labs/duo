@@ -146,6 +146,42 @@ type Layer = { kind: 'none' } | { kind: 'switcher' } | { kind: 'search' }
   the shape from `runtime/bridge.ts`, `runtime/database.ts`, `sdk/mirror.ts` or
   `sdk/protocol.ts` (decision 114).
 
+Not everything with a boolean is a machine (decision 119). A run-once guard
+(`started`), a one-way switch that never resets (`taken` in the fold tile was
+one before it grew a hover), an independent toggle such as a media query or a
+picker choice, and a flag that never coexists with another phase stay plain
+values. Reach for a union when two flags can both be true and the UI has no
+picture for that, or when a timer or promise outlives the state that started it.
+
+#### Machine index
+
+Each file holds the union and its pure transition; the test beside it walks
+every event. Under `?debug`, `window.__duo.phases` reads the shell's live
+embed, homing and power phases.
+
+| Where | Union | What it replaces |
+| --- | --- | --- |
+| `shell/springboard/layer.ts` | `Layer`, `Lock` | overlay and lock booleans in SpringBoard |
+| `shell/device.ts` | `Power` (`off`, `booting`, `asleep`, `awake`) | asleep and booting flags; the display mask is derived from it (`runtime/display.ts` `litBy`) |
+| `shell/device-buttons-machine.ts` | side, volume and camera button states | a shared repeat timer and implicit chord flags |
+| `shell/embed-machine.ts` | `Embed` (`loading`, `ready`) | pose queue, paused and spots variables in `main.ts` |
+| `shell/homing-machine.ts` | `Homing` (`free`, `homing`) | the camera's return-to-front flag |
+| `shell/runtime/builder-preview-machine.ts` | `Stage` (`idle`, `staging`, `waiting`, `ready`, `unwinding`, `failed`) | staging flags and handles for the builder's live app |
+| `web/src/builder/job.ts` | `Job` | compile busy flags and step text |
+| `web/src/builder/workspace-machine.ts` | `View` (simulator, or build with tab and Connection panel) | mode, tab and settings state |
+| `web/src/kit/scenes/fold-tile-machine.ts` | `FoldTile` (`playing`, `hovering`, `taken`) | held and hover flags |
+| `apps/calculator/overlay-machine.ts` | `Overlay` (menu, history, graph, ink) | four overlay booleans |
+| `apps/camera/capture-machine.ts` | `Capture` (countdown, recording, burst, panorama) | per-mode timers and flags |
+| `apps/contacts/editor-machine.ts` | `Editor` (edit, lists, naming) | editor and sheet flags |
+| `apps/maps/search-machine.ts` | `Search` (`idle`, `searching`, `results`, `failed`) | the shared results record and its searching and failed booleans |
+| `apps/memos/engine-machine.ts` | `Take` and `Player` | recorder and player flags in the engine |
+| `apps/memos/detail-machine.ts` | `DetailSheet` (menu, rename, move) | detail sheet booleans |
+| `apps/notes/overlay-machine.ts`, `markup-machine.ts` | editor `Overlay`, `Markup` | editor overlay and drawing flags |
+| `apps/notes/row-menu-machine.ts` | `RowPhase` (menu, then a sheet) | per-row menu and sheet ids |
+| `apps/safari/index.tsx` | `Sheet` | Safari's sheet flags |
+| `apps/stocks/fetch-machine.ts` | `Fetch` per cache entry | loading and error fields beside the cache |
+| `apps/weather/forecast-machine.ts` | `FetchStatus` per place | the pending set and stored loading flag |
+
 ## Style and layout constraints
 
 All styling uses StyleX except `@layer reset` in shell index.html. Unlayered global CSS
@@ -296,11 +332,16 @@ reaches the apps' effects at the fold itself, not on the next store write. The d
 scroll offset shares the store too: either copy writes its scrollTop debounced, both
 settle on the shared value whenever it changes and as the scroller's sheet expands
 (its scrollTop clamps to 0 while the sheet is still animating), and a new
-destination, mode or route remounts the scroller at the top. Results
-and routes are keyed by the request that asked for them - the search key carries a
-~0.5-degree camera bucket so a query re-biases when the map crosses towns - and each
-record counts `tries`: a failure retries once, reopening directions clears the failed
-record to ask again, and no render can loop a fetch. Locate flies to the last known `me`
+destination, mode or route remounts the scroller at the top. Search is one `Search`
+phase in the store (`search-machine.ts`), keyed by the trimmed query plus a ~0.5-degree
+camera bucket so a query re-biases when the map crosses towns. Every request carries an
+id and every answer its id and key, so a late answer, or the other copy's request that
+holds the same number, changes nothing. A failure retries once while still drawn as
+"Searching...", then waits for a tap. The live copy re-asks whenever the stored phase
+stops matching the field, so a stale whole-record write from the other copy cannot leave
+"Searching..." with no request behind it. Routes are keyed the same way and count
+`tries`: reopening directions clears the failed record to ask again, and no render can
+loop a fetch. Locate flies to the last known `me`
 on tap and flies again only when a fresh fix lands outside the origin's ~11 m bucket, so a
 stalled GPS read never leaves the control dead; the route fit keys on destination and
 mode, so a drifting origin refetches the route without pulling the camera back.

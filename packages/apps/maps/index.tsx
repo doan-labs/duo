@@ -135,10 +135,14 @@ export const Maps = () => {
   )
 
   // The live copy turns the field and the camera bucket into a search request.
-  // Clearing the field lands here too, which drops whatever was in flight.
+  // Clearing the field lands here too, which drops whatever was in flight. It
+  // also re-asks when the stored phase stops matching the field: the other copy
+  // writes the whole record, and a stale write of its own would otherwise leave
+  // "Searching..." drawn with nothing behind it.
+  const asked = wantKey ? stored.phase !== 'idle' && stored.key === wantKey : stored.phase === 'idle'
   useEffect(() => {
-    if (live) share.send({ type: 'ask', key: wantKey, id: nextId() })
-  }, [live, wantKey])
+    if (live && !asked) share.send({ type: 'ask', key: wantKey, id: nextId() })
+  }, [live, wantKey, asked])
 
   // The search field asks Photon after a pause; local catalogue rows lead anyway.
   // The request is the `searching` phase itself: it runs while the phase holds
@@ -151,17 +155,18 @@ export const Maps = () => {
     const t = window.setTimeout(() => {
       searchPhoton(q, viewRef.current, ctl.signal)
         .then((places) => {
-          if (!ctl.signal.aborted) share.send({ type: 'resolved', id: askId, places })
+          if (!ctl.signal.aborted) share.send({ type: 'resolved', id: askId, key: wantKey, places })
         })
         .catch((e) => {
-          if (!aborted(e) && !ctl.signal.aborted) share.send({ type: 'rejected', id: askId, retryId: nextId() })
+          if (!aborted(e) && !ctl.signal.aborted)
+            share.send({ type: 'rejected', id: askId, key: wantKey, retryId: nextId() })
         })
     }, 240)
     return () => {
       window.clearTimeout(t)
       ctl.abort()
     }
-  }, [live, askId, q])
+  }, [live, askId, q, wantKey])
 
   // Leaving the app mid-flight would let a stray rAF keep writing the store.
   useEffect(() => () => motion.current?.(), [])

@@ -23,15 +23,22 @@ export type SearchEvent =
   | { type: 'ask'; key: string; id: number }
   /** Tap to retry a failed search with the same key. */
   | { type: 'retry'; id: number }
-  | { type: 'resolved'; id: number; places: Place[] }
+  | { type: 'resolved'; id: number; key: string; places: Place[] }
   /** `retryId` names the automatic second attempt, used only while tries remain. */
-  | { type: 'rejected'; id: number; retryId: number }
+  | { type: 'rejected'; id: number; key: string; retryId: number }
 
 export const IDLE: Search = { phase: 'idle' }
 
 let seq = 0
-/** Ids only grow, so no answer from before a clear can match a later request. */
+/**
+ * Ids only grow, so no answer from before a clear can match a later request.
+ * Each display's copy counts on its own, so answers carry their key as well:
+ * the other copy's request may hold the same number.
+ */
 export const nextId = () => ++seq
+
+const answers = (state: Search, event: { id: number; key: string }) =>
+  state.phase === 'searching' && state.id === event.id && state.key === event.key
 
 export function next(state: Search, event: SearchEvent): Search {
   switch (event.type) {
@@ -44,10 +51,10 @@ export function next(state: Search, event: SearchEvent): Search {
     case 'retry':
       return state.phase === 'failed' ? { phase: 'searching', key: state.key, id: event.id, tries: 1 } : state
     case 'resolved':
-      if (state.phase !== 'searching' || state.id !== event.id) return state
+      if (state.phase !== 'searching' || !answers(state, event)) return state
       return { phase: 'results', key: state.key, places: event.places }
     case 'rejected': {
-      if (state.phase !== 'searching' || state.id !== event.id) return state
+      if (state.phase !== 'searching' || !answers(state, event)) return state
       if (state.tries >= MAX_TRIES) return { phase: 'failed', key: state.key }
       return { ...state, id: event.retryId, tries: state.tries + 1 }
     }
