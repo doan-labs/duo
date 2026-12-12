@@ -2,6 +2,7 @@ import { os, transition } from '@doan-labs/duo-sdk'
 import type { SYM } from '@doan-labs/duo-uikit/icons/index.ts'
 import { useEffect, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
+import { type Entry, type EntryEvent, entryView, inFlight, nextEntry, persisted } from './forecast-machine.ts'
 
 export type Place = {
   id: string
@@ -62,7 +63,7 @@ export function update(patch: Partial<Preferences>) {
   preferences = { ...preferences, ...patch }
   void os.storage.set(key, JSON.stringify(preferences)).catch(() => {
     const place = preferences.places.find((p) => p.id === preferences.selected)!
-    cache.set(place.id, { ...cache.get(place.id), loading: false, error: 'Preferences were not saved. Try again.' })
+    dispatch(place.id, { type: 'warn', message: 'Preferences were not saved. Try again.' })
     emit()
   })
   swap()
@@ -87,10 +88,18 @@ export type Forecast = {
   /** US AQI, when the air-quality service answered. */
   aqi?: number
 }
-type Entry = { data?: Forecast; loading: boolean; error?: string; fetched?: number }
-const cache = new Map<string, Entry>()
-const empty: Entry = { loading: true }
-const pending = new Set<string>()
+const cache = new Map<string, Entry<Forecast>>()
+/** Every change to an entry goes through the machine, so a stale result cannot land. */
+function dispatch(id: string, event: EntryEvent<Forecast>) {
+  const before = cache.get(id)
+  const after = nextEntry(before, event)
+  cache.set(id, after)
+  return after !== before
+}
+class OwnerGone extends Error {}
+let requests = 0
+/** The only handles that abort a running request; a superseded one is cut off here. */
+const controllers = new Map<string, AbortController>()
 export async function refresh(place: Place, force = false) {
   if (!os.owner) {
     if (force) await os.commands.send('refresh', place.id)
@@ -98,10 +107,15 @@ export async function refresh(place: Place, force = false) {
   }
   const epoch = os.owner.epoch
   const prior = cache.get(place.id)
-  if (pending.has(place.id) || (!force && prior?.fetched && Date.now() - prior.fetched < 600_000)) return
-  pending.add(place.id)
-  cache.set(place.id, { ...prior, loading: true, error: undefined })
+  if (inFlight(prior, epoch) || (!force && prior?.fetched && Date.now() - prior.fetched < 600_000)) return
+  const request = ++requests
+  const controller = new AbortController()
+  controllers.get(place.id)?.abort()
+  controllers.set(place.id, controller)
+  dispatch(place.id, { type: 'start', request, epoch })
   emit()
+  // Whether this request's outcome was the one the entry took; a superseded one leaves no trace.
+  let applied = false
   try {
     const params = new URLSearchParams({
       latitude: String(place.latitude),
@@ -116,7 +130,7 @@ export async function refresh(place: Place, force = false) {
       daily:
         'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max,wind_speed_10m_max'
     })
-    const signal = AbortSignal.any([ownerAbort.signal, AbortSignal.timeout(15000)])
+    const signal = AbortSignal.any([ownerAbort.signal, controller.signal, AbortSignal.timeout(15000)])
     const air = new URLSearchParams({
       latitude: String(place.latitude),
       longitude: String(place.longitude),
@@ -139,34 +153,38 @@ export async function refresh(place: Place, force = false) {
       !data.timezone
     )
       throw new Error('Incomplete forecast')
-    if (os.owner?.epoch !== epoch) return
-    cache.set(place.id, { data, loading: false, fetched: Date.now() })
-  } catch {
-    cache.set(place.id, {
-      ...prior,
-      loading: false,
-      error: 'Unable to update weather. Check your connection and try again.'
-    })
+    if (os.owner?.epoch !== epoch) throw new OwnerGone()
+    applied = dispatch(place.id, { type: 'done', request, data, at: Date.now() })
+  } catch (error) {
+    // A new owner re-asks for itself; the request that lost its owner is not a failure.
+    applied =
+      error instanceof OwnerGone || os.owner?.epoch !== epoch
+        ? dispatch(place.id, { type: 'cancel', request })
+        : dispatch(place.id, {
+            type: 'fail',
+            request,
+            message: 'Unable to update weather. Check your connection and try again.'
+          })
   } finally {
-    pending.delete(place.id)
+    if (controllers.get(place.id) === controller) controllers.delete(place.id)
     emit()
-    if (os.owner?.epoch === epoch) {
+    if (applied && os.owner?.epoch === epoch) {
       try {
-        await os.storage.set(`forecast:${place.id}`, JSON.stringify(cache.get(place.id)))
+        await os.storage.set(`forecast:${place.id}`, JSON.stringify(persisted(cache.get(place.id))))
         await publishWidget()
       } catch {
-        cache.set(place.id, { ...cache.get(place.id), loading: false, error: 'Weather could not be saved. Try again.' })
+        dispatch(place.id, { type: 'warn', message: 'Weather could not be saved. Try again.' })
         emit()
       }
     }
   }
 }
 export function useForecast(place: Place) {
-  const entry = useSyncExternalStore(subscribe, () => cache.get(place.id) || empty)
+  const entry = useSyncExternalStore(subscribe, () => cache.get(place.id))
   useEffect(() => {
     void refresh(place)
   }, [place])
-  return entry
+  return entryView(entry)
 }
 export async function search(query: string, signal: AbortSignal): Promise<Place[]> {
   if (!os.owner) {
@@ -378,14 +396,13 @@ export const hour = (time: number, timezone: string) => clock(time, timezone, { 
 
 export function widgetSnapshot() {
   const place = preferences.places.find((p) => p.id === preferences.selected) || preferences.places[0]!
-  const entry = cache.get(place.id)
-  const data = entry?.data
+  const { data, error } = entryView(cache.get(place.id))
   return {
     name: place.name,
     temperature: temperature(data?.current.temperature_2m, preferences.unit),
     condition: data
       ? condition(data.current.weather_code!, data.current.is_day)[1]
-      : entry?.error
+      : error
         ? 'Unavailable'
         : 'Loading…',
     range: data
@@ -405,7 +422,7 @@ async function publishWidget() {
     lines: [
       { role: 'label', text: value.name.slice(0, 64) },
       { role: 'value', text: value.temperature },
-      { role: 'caption', text: cache.get(place.id)?.error ? 'Offline · cached forecast' : value.condition },
+      { role: 'caption', text: entryView(cache.get(place.id)).error ? 'Offline · cached forecast' : value.condition },
       { role: 'caption', text: value.range }
     ]
   })
@@ -417,8 +434,11 @@ export async function initializeWeather() {
     if (k === key) preferences = read(v)
     if (k.startsWith('forecast:')) {
       try {
-        if (v) cache.set(k.slice(9), JSON.parse(v))
-        else cache.delete(k.slice(9))
+        // Older writes also carried a `loading` flag; only data, time and error are read back.
+        if (v) {
+          const stored = JSON.parse(v)
+          dispatch(k.slice(9), { type: 'restore', data: stored.data, fetched: stored.fetched, error: stored.error })
+        } else cache.delete(k.slice(9))
       } catch {
         /* Ignore invalid old cache entries. */
       }
