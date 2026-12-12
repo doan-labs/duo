@@ -11,6 +11,15 @@ import { record, releaseId, releaseValid } from '../../sdk/manifest'
 import { device, goHome, unlockAll } from '../device'
 import { isDesktop } from '../native'
 import {
+  applyDevelopment,
+  type Effect,
+  type Entry,
+  isBusy,
+  next,
+  type Stage,
+  type Event as StageEvent
+} from './builder-preview-machine'
+import {
   appLock,
   broadcast,
   type Checkpoint,
@@ -68,9 +77,19 @@ async function verify(bundle: PreviewBundle): Promise<StoredRelease> {
   }
 }
 
-function waitForApp(id: string, hash: string) {
-  let stop = () => {}
-  const promise = new Promise<void>((resolve, reject) => {
+// The signal is the only way out besides ready/revoked/timeout, so an abort must settle the
+// promise: a caller awaiting it would otherwise hang when its build is replaced or fails.
+function waitForApp(id: string, hash: string, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const stop = () => {
+      clearTimeout(timer)
+      previewEvents.removeEventListener('state', listener)
+      signal.removeEventListener('abort', onAbort)
+    }
+    const onAbort = () => {
+      stop()
+      reject(new Error('Preview was cancelled'))
+    }
     const timer = setTimeout(() => {
       stop()
       reject(new Error('App did not become ready within 15 seconds'))
@@ -86,14 +105,13 @@ function waitForApp(id: string, hash: string) {
         reject(new Error('App failed to start'))
       }
     }
-    stop = () => {
-      clearTimeout(timer)
-      previewEvents.removeEventListener('state', listener)
-    }
     previewEvents.addEventListener('state', listener)
+    if (signal.aborted) onAbort()
+    else signal.addEventListener('abort', onAbort)
   })
-  return { promise, stop }
 }
+
+const previewId = (project: string) => `dev:builder:${project}`
 
 export function startBuilderPreview() {
   const token = new URLSearchParams(location.search).get('builder')
@@ -104,11 +122,54 @@ export function startBuilderPreview() {
   let current: { id: string; revision: string } | undefined
   let releaseLock: (() => void) | undefined
   let latest = 0
-  let busy = false
+  // The staging phase and the one handle that stops its wait for the app. Both change only in
+  // `send` and `perform`, so what a build holds is released in one place.
+  let stage: Stage = { kind: 'idle', gen: 0 }
+  let work = new AbortController()
+  const send = (event: StageEvent) => {
+    const step = next(stage, event)
+    const accepted = step.stage !== stage
+    stage = step.stage
+    return { accepted, effects: step.effects }
+  }
+  async function perform(effects: Effect[]) {
+    for (const effect of effects) {
+      applyDevelopment(effect, development)
+      if (effect.type === 'abort') work.abort()
+      else if (effect.type === 'close') {
+        // Flush removal before revocation so React cannot attach an old view after the checkpoint.
+        flushSync(goHome)
+        await closeSession(effect.id)
+      } else if (effect.type === 'restore-data') await rollbackData(effect.id, effect.checkpoint, effect.previous)
+      else if (effect.type === 'restore-development') {
+        await refreshRegistry()
+        if (effect.previous && effect.reopen) device.open(effect.id)
+      }
+    }
+  }
+  async function rollbackData(id: string, saved: Checkpoint, previous: Entry | undefined) {
+    await appLock(id, async () => {
+      const old = await getInstalled(id)
+      await transaction(['marks', 'appdata', 'meta'], 'readwrite', async (tx) => {
+        tx.objectStore('appdata').delete(range(id))
+        for (const [key, value] of saved.entries) await put(tx, 'appdata', [id, key], value)
+        await put(tx, 'meta', id, saved.meta)
+        tx.objectStore('marks').delete(`builder:pending:${id}`)
+        if (old)
+          await put(tx, 'marks', id, {
+            ...old,
+            generation: old.generation + 1,
+            attempts: 0,
+            state: previous ? 'ready' : 'removing',
+            current: previous ? releaseId(previous.bundle.release) : old.current
+          })
+      })
+    })
+  }
   const reply = (sequence: number, status: PreviewReply['status'], message?: string) =>
     parent.postMessage({ channel: BUILDER_CHANNEL, token, sequence, status, message } satisfies PreviewReply, origin)
   async function selectProject(project: string) {
-    const id = `dev:builder:${project}`
+    const id = previewId(project)
     if (current?.id === id) return id
     if (current) {
       goHome()
@@ -134,26 +195,38 @@ export function startBuilderPreview() {
     return id
   }
   async function activate(request: PreviewRequest) {
-    const bundle = await verify(request.bundle)
-    await bootRegistry()
-    const id = await selectProject(request.project)
-    const previous = development.get(id)
-    const pendingKey = `builder:pending:${id}`
-    const currentKey = `builder:current:${id}`
-    const restoreData = request.restore
-      ? await transaction(['checkpoints'], 'readonly', (tx) =>
-          read<Checkpoint>(tx, 'checkpoints', [id, request.revision])
-        )
-      : undefined
-    if (request.restore && !restoreData) throw new Error('This revision has no saved data checkpoint')
-    // Flush removal before revocation so React cannot attach an old view after the checkpoint.
-    flushSync(goHome)
-    await closeSession(id)
-    let src: string | undefined
-    let checkpoint: Checkpoint | undefined
-    let staged = false
-    let waiting: ReturnType<typeof waitForApp> | undefined
+    // `begin` lands before the first await, so the stage is busy the moment the message is handled.
+    const begun = send({ type: 'begin', id: previewId(request.project) })
+    const gen = stage.gen
+    // A newer build supersedes this one; every await below checks before it writes.
+    const live = () => {
+      if (stage.gen !== gen) throw new Error('A newer revision replaced this one')
+    }
     try {
+      await perform(begun.effects)
+      work = new AbortController()
+      const bundle = await verify(request.bundle)
+      live()
+      await bootRegistry()
+      live()
+      const id = await selectProject(request.project)
+      live()
+      const pendingKey = `builder:pending:${id}`
+      const currentKey = `builder:current:${id}`
+      const restoreData = request.restore
+        ? await transaction(['checkpoints'], 'readonly', (tx) =>
+            read<Checkpoint>(tx, 'checkpoints', [id, request.revision])
+          )
+        : undefined
+      live()
+      if (request.restore && !restoreData) throw new Error('This revision has no saved data checkpoint')
+      const previous = development.get(id)
+      // Flush removal before revocation so React cannot attach an old view after the checkpoint.
+      flushSync(goHome)
+      await closeSession(id)
+      live()
+      send({ type: 'verified', gen, previous })
+      let checkpoint: Checkpoint | undefined
       await appLock(id, async () => {
         const old = await getInstalled(id)
         await transaction(['marks', 'appdata', 'meta', 'widgets', 'checkpoints'], 'readwrite', async (tx) => {
@@ -190,57 +263,39 @@ export function startBuilderPreview() {
           for (const [key] of history.sort((a, b) => b[1].takenAt - a[1].takenAt).slice(10))
             tx.objectStore('checkpoints').delete([id, key])
         })
-        staged = true
       })
-      src = URL.createObjectURL(new Blob([bundle.html], { type: 'text/html' }))
+      live()
+      const src = URL.createObjectURL(new Blob([bundle.html], { type: 'text/html' }))
+      send({ type: 'installed', gen, src, checkpoint: checkpoint! })
       development.set(id, { bundle, src })
       broadcast({ id })
-      waiting = waitForApp(id, bundle.release.build.hash)
-      void waiting.promise.catch(() => {})
+      const started = waitForApp(id, bundle.release.build.hash, work.signal)
+      void started.catch(() => {})
       await refreshRegistry()
+      live()
       device.wake()
       unlockAll()
       device.open(id)
-      await waiting.promise
+      send({ type: 'launched', gen })
+      await started
+      live()
+      send({ type: 'app-ready', gen })
       await transaction(['marks'], 'readwrite', async (tx) => {
         tx.objectStore('marks').delete(pendingKey)
         await put(tx, 'marks', currentKey, request.revision)
       })
+      live()
       current = { id, revision: request.revision }
-      if (previous) URL.revokeObjectURL(previous.src)
+      await perform(send({ type: 'committed', gen }).effects)
     } catch (error) {
-      waiting?.stop()
-      flushSync(goHome)
-      await closeSession(id)
-      if (staged && checkpoint) {
-        const saved = checkpoint
-        await appLock(id, async () => {
-          const old = await getInstalled(id)
-          await transaction(['marks', 'appdata', 'meta'], 'readwrite', async (tx) => {
-            tx.objectStore('appdata').delete(range(id))
-            for (const [key, value] of saved.entries) await put(tx, 'appdata', [id, key], value)
-            await put(tx, 'meta', id, saved.meta)
-            tx.objectStore('marks').delete(pendingKey)
-            if (old)
-              await put(tx, 'marks', id, {
-                ...old,
-                generation: old.generation + 1,
-                attempts: 0,
-                state: previous ? 'ready' : 'removing',
-                current: previous ? releaseId(previous.bundle.release) : old.current
-              })
-          })
-        })
-      }
-      if (src) URL.revokeObjectURL(src)
-      if (previous) {
-        development.set(id, previous)
-        await refreshRegistry()
-        device.open(id)
-      } else {
-        development.delete(id)
-        await refreshRegistry()
-      }
+      // A superseded build holds nothing: the newer build's `begin` already released it.
+      const failed = send({ type: 'fail', gen, message: String((error as Error).message) })
+      if (failed.accepted)
+        try {
+          await perform(failed.effects)
+        } finally {
+          send({ type: 'unwound', gen })
+        }
       throw error
     }
   }
@@ -262,17 +317,14 @@ export function startBuilderPreview() {
     )
       return
     latest = request.sequence
-    if (busy) {
+    // The contract refuses overlapping activations, so the machine's supersede path stays a backstop.
+    if (isBusy(stage)) {
       reply(request.sequence, 'error', 'Another revision is starting')
       return
     }
-    busy = true
     void activate(request)
       .then(() => reply(request.sequence, 'ready'))
       .catch((error) => reply(request.sequence, 'error', String(error.message).slice(0, 500)))
-      .finally(() => {
-        busy = false
-      })
   })
   addEventListener('pagehide', () => releaseLock?.(), { once: true })
   reply(0, 'connected')
