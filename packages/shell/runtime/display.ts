@@ -1,18 +1,20 @@
 import type { ViewInfo } from '../../sdk/protocol.ts'
+import { device, onPower, type Power } from '../device.ts'
 
 type Glass = { visible: boolean; active: boolean; angle: number; clip: number }
-// The loop reports what the glass would show; `sleeping` masks it so a parked
-// display reads hidden the moment the device sleeps, not a frame later.
+// The loop reports what the glass would show; the device's power phase masks
+// it at read time, so a parked display reads hidden the moment the device
+// sleeps, not a frame later, and there is no second copy of the phase to drift.
 const physical: Record<ViewInfo['display'], Glass> = {
   inner: { visible: false, active: true, angle: 180, clip: 0 },
   cover: { visible: false, active: false, angle: 180, clip: 0 }
 }
-const displays: Record<ViewInfo['display'], Glass> = {
-  inner: { visible: false, active: true, angle: 180, clip: 0 },
-  cover: { visible: false, active: false, angle: 180, clip: 0 }
+/** Dark while asleep or powered off; a boot logo is lit glass. */
+export const litBy = (power: Power) => power.kind !== 'asleep' && power.kind !== 'off'
+const glassOf = (display: ViewInfo['display']): Glass => {
+  const glass = physical[display]
+  return { ...glass, visible: glass.visible && litBy(device.power) }
 }
-let sleeping = false
-const masked = (glass: Glass): Glass => ({ ...glass, visible: glass.visible && !sleeping })
 const listeners = new Set<() => void>()
 export const observeDisplay = (fn: () => void) => {
   listeners.add(fn)
@@ -26,18 +28,11 @@ const emit = () => {
 export function updateDisplays(inner: Glass, cover: Glass) {
   physical.inner = inner
   physical.cover = cover
-  displays.inner = masked(inner)
-  displays.cover = masked(cover)
   emit()
 }
-/** Applies or lifts the sleep mask and pushes the truth at once: a display-state flip cannot wait for the next rendered frame. */
-export function maskDisplays(asleep: boolean) {
-  if (sleeping === asleep) return
-  sleeping = asleep
-  displays.inner = masked(physical.inner)
-  displays.cover = masked(physical.cover)
-  emit()
-}
+// A power change pushes the truth at once: a display-state flip cannot wait for
+// the next rendered frame. device.ts must not import this file (it would be a cycle).
+onPower(emit)
 /**
  * Drops DOM focus out of a view no person can see - the same truth `viewInfo`
  * reports to the frame, so hidden covers DOM-hidden, sleep-masked,
@@ -57,7 +52,7 @@ export function viewInfo(
   display: ViewInfo['display'],
   placement: ViewInfo['placement']
 ): ViewInfo {
-  const glass = displays[display]
+  const glass = glassOf(display)
   return {
     display,
     placement,

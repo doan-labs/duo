@@ -4,7 +4,6 @@
 // side of iOS without importing the UI.
 
 import type { CameraHooks, DeviceEvents } from '@doan-labs/duo-sdk'
-import { maskDisplays } from './runtime/display.ts'
 
 // The home bar is a 5 px pill on a panel you may be looking at edge-on, and
 // there is no swipe-up gesture here, so the page keeps a Home button.
@@ -129,10 +128,9 @@ export const onPower = (f: (p: Power) => void) => {
   powerSubs.add(f)
   return () => powerSubs.delete(f)
 }
-/** Pushes the power phase at every display and at the glass mask, in one place. */
+/** Pushes the power phase at every display and subscriber (runtime/display.ts re-derives its glass mask from it). */
 function syncPower() {
   for (const d of displays) d.power(device.power)
-  maskDisplays(device.power.kind === 'asleep' || device.power.kind === 'off')
   powerSubs.forEach((f) => f(device.power))
 }
 
