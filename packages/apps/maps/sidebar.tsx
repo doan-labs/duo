@@ -1,6 +1,7 @@
 import { Sym } from '@doan-labs/duo-uikit/sym.tsx'
 import * as stylex from '@stylexjs/stylex'
 import { byId, GLYPH, localMatches, type Place, type Recent, SUGGESTED, samePlace } from './data.ts'
+import type { Search } from './search-machine.ts'
 import { styles } from './styles.ts'
 
 type Props = {
@@ -8,11 +9,9 @@ type Props = {
   onSelect: (p: Place) => void
   query: string
   onQuery: (q: string) => void
-  /** Live geocoder hits for the query; local catalogue matches lead. */
-  results: Place[]
-  searching: boolean
-  /** The geocoder answered with an error rather than a list. */
-  failed: boolean
+  /** The geocoder's phase for this query; its hits, when it has them, follow the local catalogue matches. */
+  search: Search
+  onRetry: () => void
   recents: Recent[]
   onClear: () => void
   /** Folded, this content is the bottom sheet, which has no collapse control. */
@@ -25,9 +24,8 @@ export function Sidebar({
   onSelect,
   query,
   onQuery,
-  results,
-  searching,
-  failed,
+  search,
+  onRetry,
   recents,
   onClear,
   sheet,
@@ -35,6 +33,7 @@ export function Sidebar({
 }: Props) {
   const q = query.trim().toLowerCase()
   const local = q ? localMatches(q) : []
+  const results = search.phase === 'results' ? search.places : []
   const found = [...local, ...results.filter((r) => !local.some((l) => samePlace(l, r)))]
   const suggestion = byId(SUGGESTED)
   const row = (p: Place, note: string) => (
@@ -77,14 +76,14 @@ export function Sidebar({
         {q ? (
           <>
             {found.map((p) => row(p, p.kind))}
-            {searching && <div {...stylex.props(styles.note, styles.searching)}>Searching…</div>}
-            {!searching && failed && (
-              // The only way out of a dead answer: resubmitting asks again.
-              <button type="button" onClick={() => onQuery(query)} {...stylex.props(styles.empty)}>
+            {search.phase === 'searching' && <div {...stylex.props(styles.note, styles.searching)}>Searching…</div>}
+            {search.phase === 'failed' && (
+              // The only way out of a dead answer: tapping asks again.
+              <button type="button" onClick={onRetry} {...stylex.props(styles.empty)}>
                 Search isn’t available right now. Tap to retry.
               </button>
             )}
-            {!searching && !failed && !found.length && (
+            {search.phase === 'results' && !found.length && (
               <div {...stylex.props(styles.empty)}>No results for “{query.trim()}”</div>
             )}
           </>

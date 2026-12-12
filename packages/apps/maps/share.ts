@@ -12,6 +12,7 @@ import { cell } from '@doan-labs/duo-uikit/kv.ts'
 import { useSyncExternalStore } from 'react'
 import { HOME, type MapKind, ME, type Place, type Recent, type View } from './data.ts'
 import type { Route, TravelMode } from './live.ts'
+import { IDLE, next, type Search, type SearchEvent } from './search-machine.ts'
 
 export type Dir = { to: Place; mode: TravelMode; active: number }
 
@@ -19,16 +20,13 @@ export type Dir = { to: Place; mode: TravelMode; active: number }
  * `tries` bounds retries: a transient failure asks again once, then stops. */
 export type RoutesRec = { key: string; list: Route[] | null; failed: boolean; tries: number }
 
-/** The last search answer, keyed by the query plus a coarse camera bucket -
- * Photon's bias follows the map at city scale, and so does the refresh. */
-export type ResultsRec = { key: string; q: string; list: Place[]; failed: boolean; tries: number }
-
 /** The card's drive-time answer for one selection, keyed like a route request. */
 export type EstRec = { key: string; duration: number; distance: number; failed?: boolean; tries?: number }
 
 export type MapState = {
   query: string
-  results: ResultsRec | null
+  /** The search phase, keyed by query plus a coarse camera bucket. Absent in storage written before it existed. */
+  search?: Search
   sel: Place | null
   dir: Dir | null
   routes: RoutesRec
@@ -44,9 +42,9 @@ export type MapState = {
   scroll: number
 }
 
-type UiState = Omit<MapState, 'results' | 'routes' | 'estimate'>
-type NetState = Pick<MapState, 'results' | 'routes' | 'estimate'>
-const NET_KEYS: ReadonlySet<keyof NetState> = new Set(['results', 'routes', 'estimate'])
+type UiState = Omit<MapState, 'search' | 'routes' | 'estimate'>
+type NetState = Pick<MapState, 'search' | 'routes' | 'estimate'>
+const NET_KEYS: ReadonlySet<keyof NetState> = new Set(['search', 'routes', 'estimate'])
 
 const uiCell = cell<UiState>('session', 'maps.state', {
   query: '',
@@ -59,7 +57,7 @@ const uiCell = cell<UiState>('session', 'maps.state', {
   scroll: 0
 })
 const netCell = cell<NetState>('storage', 'maps.net', {
-  results: null,
+  search: IDLE,
   routes: { key: '', list: null, failed: false, tries: 0 },
   estimate: null
 })
@@ -93,6 +91,12 @@ export const share = {
     }
     if (Object.keys(ui).length) uiCell.set({ ...uiCell.get(), ...(ui as Partial<UiState>) })
     if (Object.keys(net).length) netCell.set({ ...netCell.get(), ...(net as Partial<NetState>) })
+  },
+  /** Applied to the store's current phase, not a render's snapshot, so a late answer meets the real state. */
+  send: (event: SearchEvent) => {
+    const cur = netCell.get().search ?? IDLE
+    const to = next(cur, event)
+    if (to !== cur) netCell.set({ ...netCell.get(), search: to })
   }
 }
 
