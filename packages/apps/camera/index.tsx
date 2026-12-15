@@ -23,8 +23,9 @@ import { Num } from '@doan-labs/duo-uikit/num.tsx'
 import { shared } from '@doan-labs/duo-uikit/styles.ts'
 import { Sym } from '@doan-labs/duo-uikit/sym.tsx'
 import * as stylex from '@stylexjs/stylex'
-import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { type Aspect, bokeh, evCss, LOOKS, luminance, nightCss, pano, still } from './capture.ts'
+import { type Capture, type CaptureEvent, IDLE, next as nextCapture } from './capture-machine.ts'
 import { FocusGlyph, TimerGlyph } from './glyphs.tsx'
 import { styles, WHEEL_STEP } from './styles.ts'
 
@@ -80,8 +81,6 @@ const Unavailable = () => (
   </Placeholder>
 )
 
-const two = (n: number) => String(Math.floor(n)).padStart(2, '0')
-
 /** Apple's order, left to right when held upright. */
 const MODES = ['TIME-LAPSE', 'SLO-MO', 'VIDEO', 'PHOTO', 'PORTRAIT', 'PANO'] as const
 type Mode = (typeof MODES)[number]
@@ -118,8 +117,8 @@ type Session = {
   /** The last luminance verdict, shared so Night's badge survives the fold. */
   dark: boolean
   torch: boolean
-  recing: boolean
-  clock: string
+  /** The one thing being captured; a recording and its clock live here so a fold keeps them. */
+  capture: Capture<Mode>
 }
 const cam = {
   s: {
@@ -137,19 +136,24 @@ const cam = {
     night: 0,
     dark: false,
     torch: false,
-    recing: false,
-    clock: '00:00'
+    capture: IDLE
   } as Session,
-  /** Where the record clock keeps its epoch; a fold doesn't restart it. */
-  recT0: 0,
-  /** The mode a QuickTake suspends and restores. */
-  quickMode: null as Mode | null,
   subs: new Set<() => void>(),
   set(p: Partial<Session>) {
     cam.s = { ...cam.s, ...p }
     for (const f of cam.subs) f()
   },
   get: () => cam.s,
+  /**
+   * Runs one capture event against the live phase and says whether it was accepted;
+   * `extra` lands in the same notification so a mode change never renders on its own.
+   */
+  send(e: CaptureEvent<Mode>, extra: Partial<Session> = {}) {
+    const to = nextCapture(cam.s.capture, e)
+    if (to === cam.s.capture) return false
+    cam.set({ ...extra, capture: to })
+    return true
+  },
   sub(f: () => void) {
     cam.subs.add(f)
     return () => {
@@ -201,26 +205,32 @@ const Pill = ({ label, on, onClick }: { label: ReactNode; on?: boolean; onClick:
 export const Camera = ({ os }: { os: Os }) => {
   const root = useRef<HTMLDivElement>(null)
   const [land, setLand] = useState(true)
-  const { facing, mode, z, flash, live, grid, aspect, timerSecs, look, ev, fstIdx, night, dark, torch, recing, clock } =
+  const { facing, mode, z, flash, live, grid, aspect, timerSecs, look, ev, fstIdx, night, dark, torch, capture } =
     useSession()
   const { video, bokehVideo, denied } = useWebcam(facing)
   const [tray, setTray] = useState(false)
   const [strip, setStrip] = useState(false)
   const [focus, setFocus] = useState<{ x: number; y: number } | null>(null)
-  const [count, setCount] = useState(0)
   const [bursts, setBursts] = useState(0)
-  const [panoOn, setPanoOn] = useState(false)
-  const [panoP, setPanoP] = useState(0)
   const [flashOn, setFlashOn] = useState(false)
   const [liveTag, setLiveTag] = useState(false)
 
-  const countTimer = useRef(0)
-  const burstTimer = useRef(0)
+  // Which copy of the app started the capture in `capture`: the timers run only there.
+  const me = useId()
+  // Everything the capture phase shows is derived from it. A countdown or pano is
+  // drawn only by the copy that runs it, as before; the recording is on both.
+  const recing = capture.kind === 'recording'
+  const clock = capture.kind === 'recording' ? capture.clock : '00:00'
+  const mine = 'owner' in capture && capture.owner === me ? capture : null
+  const count = mine?.kind === 'countdown' ? mine.left : 0
+  const panoOn = mine?.kind === 'panorama'
+  const [panoP, setPanoP] = useState(0)
+
+  const burstTail = useRef(0)
   const flashTimer = useRef(0)
   const focusTimer = useRef(0)
   const tagTimer = useRef(0)
   const panoRef = useRef<ReturnType<typeof pano> | null>(null)
-  const panoFrame = useRef(0)
   const thumbRow = useRef<HTMLDivElement>(null)
   // The torch state the unmount cleanup reads; the effect's closure is stale.
   const torchRef = useRef(false)
@@ -347,111 +357,134 @@ export const Camera = ({ os }: { os: Os }) => {
     }
   }
 
-  const finishCount = useRef(0)
-  const countdown = (secs: number) => {
-    setCount(secs)
-    finishCount.current = secs
-    clearInterval(countTimer.current)
-    countTimer.current = window.setInterval(() => {
-      finishCount.current -= 1
-      setCount(finishCount.current)
-      if (finishCount.current <= 0) {
-        clearInterval(countTimer.current)
-        countTimer.current = 0
-        setCount(0)
-        if (!quiet) beep([1000, 1500], 0.05, 0.09)
-        takeShot()
-      } else if (!quiet) {
-        beep([1600], 0.03, 0.05)
-      }
-    }, 1000)
-  }
-  const cancelCount = () => {
-    clearInterval(countTimer.current)
-    countTimer.current = 0
-    setCount(0)
+  // One capture at a time, owned by `cam.s.capture`. Each starter below is a
+  // no-op while another capture runs, so a shutter, a burst or a record that
+  // arrives mid-countdown cannot stack on top of it.
+  const countdown = (secs: number) => cam.send({ type: 'start-countdown', secs, owner: me })
+  // One second of the countdown. The last one lands on idle, and that is the shot.
+  const tick = () => {
+    const was = cam.s.capture
+    if (was.kind !== 'countdown' || !cam.send({ type: 'tick' })) return
+    if (was.left > 1) {
+      if (!quiet) beep([1600], 0.03, 0.05)
+      return
+    }
+    if (!quiet) beep([1000, 1500], 0.05, 0.09)
+    takeShot()
   }
 
   // Recording is the indicator and the clock; nothing is kept - Photos shows
   // stills only. Started mid-PHOTO it is QuickTake: the mode restores on stop.
-  // recing and the clock live on the session: the display you fold to keeps it.
+  // The phase and its clock live on the session: the display you fold to keeps it.
   const record = (on: boolean) => {
-    if (on === cam.s.recing) return
-    if (!on) {
-      cam.set({ recing: false })
-      if (cam.quickMode) {
-        cam.set({ mode: cam.quickMode })
-        cam.quickMode = null
-      }
-      return
+    if (on) {
+      const m = cam.s.mode
+      const resume = VIDEOISH.includes(m) ? null : m
+      return cam.send({ type: 'start-record', now: Date.now(), resume }, resume ? { mode: 'VIDEO' } : {})
     }
-    if (!videoish) {
-      cam.quickMode = mode
-      cam.set({ mode: 'VIDEO' })
-    }
-    cam.recT0 = Date.now()
-    cam.set({ recing: true, clock: '00:00' })
+    const was = cam.s.capture
+    if (was.kind !== 'recording') return false
+    return cam.send({ type: 'end', kind: 'recording' }, was.resume ? { mode: was.resume } : {})
   }
 
-  // The leading copy ticks the record clock; the epoch on the session means a
+  // The leading copy ticks the record clock; the epoch on the phase means a
   // fold hands the count to the other display without a hiccup.
   useEffect(() => {
     if (quiet || !recing) return
-    const id = setInterval(() => {
-      const s = (Date.now() - cam.recT0) / 1000
-      cam.set({ clock: `${two(s / 60)}:${two(s % 60)}` })
-    }, 250)
+    const id = setInterval(() => cam.send({ type: 'clock', now: Date.now() }), 250)
     return () => clearInterval(id)
   }, [quiet, recing])
 
+  /** What a phase leaves on this copy once it ends, however it ended. */
+  const settle = (was: Capture['kind']) => {
+    if (was === 'panorama') panoRef.current = null
+  }
+
   const burst = (on: boolean) => {
-    if (on === !!burstTimer.current) return
     if (on) {
+      if (!cam.send({ type: 'start-burst', owner: me })) return false
+      clearTimeout(burstTail.current)
       setBursts(0)
-      burstTimer.current = window.setInterval(() => takeShot(true), 140)
-      return
+      return true
     }
-    clearInterval(burstTimer.current)
-    burstTimer.current = 0
-    setTimeout(() => setBursts(0), 1400)
+    return cam.send({ type: 'end', kind: 'burst' })
   }
 
   const startPano = () => {
     const v = video.current
     if (!v?.videoWidth) return
+    // The sweep's canvas is set before the phase so the frame loop never sees one without it.
     panoRef.current = pano(v, cam.s.z)
-    setPanoOn(true)
-    setPanoP(0)
-    cancelAnimationFrame(panoFrame.current)
-    const step = () => {
-      if (!panoRef.current) return
-      if (!panoRef.current.step()) return finishPano()
-      setPanoP(panoRef.current.progress())
-      panoFrame.current = requestAnimationFrame(step)
+    if (!cam.send({ type: 'start-pano', owner: me })) {
+      panoRef.current = null
+      return
     }
-    panoFrame.current = requestAnimationFrame(step)
+    setPanoP(0)
     if (!quiet) beep([1400], 0.04, 0.05)
   }
-  const finishPano = () => {
+  /** Ends the sweep: `keep` saves what was painted, otherwise it is dropped. */
+  const endPano = (keep: boolean) => {
     const p = panoRef.current
-    if (!p) return
-    cancelAnimationFrame(panoFrame.current)
-    panoFrame.current = 0
+    if (!cam.send({ type: 'end', kind: 'panorama' })) return
     panoRef.current = null
-    setPanoOn(false)
-    setPanoP(0)
+    if (!keep || !p) return
     os.shots.unshift(p.finish())
     fireFlash()
     if (!quiet) beep([1400, 2100], 0.03, 0.06)
   }
 
+  // The timers belong to the phase: each effect runs while its phase does, on the
+  // copy that started it, and its cleanup clears the timer the moment the phase
+  // ends. They call through `latest` so a tick wears the current render's look.
+  const latest = useRef({ tick, takeShot, endPano })
+  const counting = mine?.kind === 'countdown'
+  const bursting = mine?.kind === 'burst'
+  const panning = mine?.kind === 'panorama'
+  useEffect(() => {
+    if (!counting) return
+    const id = setInterval(() => latest.current.tick(), 1000)
+    return () => clearInterval(id)
+  }, [counting])
+  useEffect(() => {
+    if (!bursting) return
+    const id = setInterval(() => latest.current.takeShot(true), 140)
+    return () => {
+      clearInterval(id)
+      // On the copy that counted, however the burst ended: the count stays on
+      // the thumb a moment after, like the stack iOS shows.
+      clearTimeout(burstTail.current)
+      burstTail.current = window.setTimeout(() => setBursts(0), 1400)
+    }
+  }, [bursting])
+  useEffect(() => {
+    if (!panning) return
+    let frame = 0
+    const step = () => {
+      const p = panoRef.current
+      if (!p) return
+      if (!p.step()) return latest.current.endPano(true)
+      setPanoP(p.progress())
+      frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frame)
+  }, [panning])
+
   /** The shutter's tap: still, pano step, countdown cancel or record toggle.
-   *  While recording it is the stop square - the stills dot beside it is what
-   *  grabs a frame. */
+   *  During a capture it ends that capture (iOS: the shutter cancels the timer,
+   *  stops the recording, finishes the pano) and starts nothing. While recording
+   *  it is the stop square - the stills dot beside it is what grabs a frame. */
   const shoot = () => {
-    if (recing) return record(false)
-    if (panoOn) return finishPano()
-    if (countTimer.current) return cancelCount()
+    switch (cam.s.capture.kind) {
+      case 'recording':
+        return record(false)
+      case 'panorama':
+        return endPano(true)
+      case 'countdown':
+        return cam.send({ type: 'end', kind: 'countdown' })
+      case 'burst':
+        return burst(false)
+    }
     if (videoish) return record(true)
     if (panoMode) return startPano()
     if (timerSecs) return countdown(timerSecs)
@@ -470,16 +503,18 @@ export const Camera = ({ os }: { os: Os }) => {
   // ever reads the leading display's.
   useEffect(() => {
     os.camera.current = { shoot, record, zoom, burst }
+    latest.current = { tick, takeShot, endPano }
   })
   // biome-ignore lint/correctness/useExhaustiveDependencies: unmount-only cleanup; depending on the render-bound helpers would clear the timers every render
   useEffect(
     () => () => {
       os.camera.current = null
-      cancelCount()
-      clearInterval(burstTimer.current)
-      burstTimer.current = 0
-      cancelAnimationFrame(panoFrame.current)
+      // A capture this copy was running ends with it, or the session would stay
+      // mid-countdown with no timer. A recording is the session's and carries on.
+      const c = cam.s.capture
+      if ('owner' in c && c.owner === me) cam.send({ type: 'reset' })
       panoRef.current = null
+      clearTimeout(burstTail.current)
       clearTimeout(flashTimer.current)
       clearTimeout(focusTimer.current)
       clearTimeout(tagTimer.current)
@@ -495,25 +530,22 @@ export const Camera = ({ os }: { os: Os }) => {
   // still modes; everywhere else a press is just the tap.
   const press = useRef<{ t: number; x: number; held: boolean; burst: boolean; gestures: boolean } | null>(null)
   const shutterDown = (e: React.PointerEvent) => {
-    const gestures = !videoish && !panoMode && !recing
+    // Only from idle: a press mid-countdown is the tap that cancels it, never a hold.
+    const gestures = !videoish && !panoMode && cam.s.capture.kind === 'idle'
     press.current = { t: 0, x: e.clientX, held: false, burst: false, gestures }
     ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
     if (!gestures) return
     press.current.t = window.setTimeout(() => {
-      if (press.current && !press.current.burst) {
-        press.current.held = true
-        record(true)
-      }
+      if (press.current && !press.current.burst && record(true)) press.current.held = true
     }, 350)
   }
   const shutterMove = (e: React.PointerEvent) => {
     const p = press.current
     if (!p?.gestures || p.burst) return
-    if (p.x - e.clientX > 26) {
+    if (p.x - e.clientX > 26 && burst(true)) {
       p.burst = true
       p.held = false
       clearTimeout(p.t)
-      burst(true)
     }
   }
   const shutterUp = () => {
@@ -536,7 +568,7 @@ export const Camera = ({ os }: { os: Os }) => {
 
   /** A tap on the feed sets the focus point and opens the sun slider beside it. */
   const tapFrame = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (countTimer.current || panoOn) return
+    if (capture.kind === 'countdown' || capture.kind === 'panorama') return
     const r = e.currentTarget.getBoundingClientRect()
     setFocus({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 })
     clearTimeout(focusTimer.current)
@@ -557,7 +589,7 @@ export const Camera = ({ os }: { os: Os }) => {
   // The zoom chips: tap picks a preset, a drag across the row scrubs
   // continuously like sliding along Camera Control.
   /** Synthetic or assistive pointers can't be captured; the drag still works without. */
-  const capture = (e: React.PointerEvent<HTMLDivElement>) => {
+  const grabPointer = (e: React.PointerEvent<HTMLDivElement>) => {
     try {
       e.currentTarget.setPointerCapture(e.pointerId)
     } catch {}
@@ -576,7 +608,7 @@ export const Camera = ({ os }: { os: Os }) => {
     // A scrub reads along the strip's axis: right on the row, up on the column.
     const d = land ? g.pos - e.clientY : e.clientX - g.pos
     if (Math.abs(d) < 6) return
-    if (!g.moved) capture(e)
+    if (!g.moved) grabPointer(e)
     g.moved = true
     zoom(clamp(g.z * 2 ** (d / 110), 0.5, 5))
   }
@@ -606,13 +638,13 @@ export const Camera = ({ os }: { os: Os }) => {
     const d = pos - g.at
     if (land) {
       if (Math.abs(d) < 4) return
-      if (!g.moved) capture(e)
+      if (!g.moved) grabPointer(e)
       g.moved = true
       setDPos(clamp(g.from + d / WHEEL_STEP, 0, MODES.length - 1))
       return
     }
     if (Math.abs(d) < 34) return
-    if (!g.moved) capture(e)
+    if (!g.moved) grabPointer(e)
     g.at = pos
     g.moved = true
     // Both axes run the same way: dragging against the order lands the next mode.
@@ -634,19 +666,13 @@ export const Camera = ({ os }: { os: Os }) => {
 
   const pickMode = (m: Mode) => {
     if (m === mode) return
-    record(false)
-    burst(false)
-    if (m !== 'PANO') finishPanoReset()
-    cancelCount()
+    // Whatever is running ends cleanly first (a pano is dropped, a QuickTake's
+    // mode restore is moot), so the new mode never inherits half a capture.
+    const was = cam.s.capture.kind
+    cam.send({ type: 'reset' })
+    settle(was)
     cam.set({ mode: m })
     setFocus(null)
-  }
-  const finishPanoReset = () => {
-    cancelAnimationFrame(panoFrame.current)
-    panoFrame.current = 0
-    panoRef.current = null
-    setPanoOn(false)
-    setPanoP(0)
   }
 
   // ---- shared bits of chrome ----

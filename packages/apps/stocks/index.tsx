@@ -30,6 +30,7 @@ import {
   useSpark,
   useStore
 } from './data.ts'
+import { dataOf, errorOf, isLoading } from './fetch-machine.ts'
 import { styles } from './styles.ts'
 
 const two = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
@@ -256,7 +257,7 @@ function SymbolRow({
 }) {
   const quote = useQuote(item.sym)
   const spark = useSpark(item, useDisplay().active)
-  const q = quote.data
+  const q = dataOf(quote)
   const dn = down(q)
   return (
     <button
@@ -271,7 +272,7 @@ function SymbolRow({
           {q?.name || item.name || ' '}
         </Text>
       </span>
-      {item.kind !== 'index' && <Spark pts={spark.data ?? []} dn={dn} w={56} ht={28} />}
+      {item.kind !== 'index' && <Spark pts={dataOf(spark) ?? []} dn={dn} w={56} ht={28} />}
       <span {...stylex.props(styles.right)}>
         <span {...stylex.props(typography.callout, styles.price)}>
           <Num value={q?.px} format={two} />
@@ -299,7 +300,7 @@ function Detail({ item, showNews }: { item: Item; showNews?: boolean }) {
   // sits in a pushed Nav page that nothing else touches.
   const live = useDisplay().active
   const { entry, pts } = useHistory(item, range, live)
-  const q = quote.data
+  const q = dataOf(quote)
   const dn = down(q)
   // Scrubbing the live chart borrows Apple's gesture: the big price and the
   // line under it show the hovered point's close and time instead.
@@ -335,7 +336,7 @@ function Detail({ item, showNews }: { item: Item; showNews?: boolean }) {
             <Num value={q.chg} format={signed} /> (<Num value={q.chgPct} format={two} suffix="%" />)
           </>
         ) : (
-          (quote.error ?? ' ')
+          (errorOf(quote) ?? ' ')
         )}
       </div>
       {q && <MarketLine q={q} />}
@@ -359,7 +360,7 @@ function Detail({ item, showNews }: { item: Item; showNews?: boolean }) {
       {ranges.length > 0 && (
         <div {...stylex.props(styles.chartWrap)}>
           {live ? (
-            <Live pts={pts} px={q?.px} prev={q?.stats.prev} loading={entry.loading} onHover={setHover} />
+            <Live pts={pts} px={q?.px} prev={q?.stats.prev} status={entry} onHover={setHover} />
           ) : (
             <Chart pts={pts} />
           )}
@@ -367,14 +368,14 @@ function Detail({ item, showNews }: { item: Item; showNews?: boolean }) {
       )}
       {ranges.length > 0 && (
         <Text as="div" size="caption1" xstyle={styles.chartFoot}>
-          {entry.error ??
+          {errorOf(entry) ??
             (pts.length
               ? new Date(pts[pts.length - 1]!.t).toLocaleDateString('en', {
                   month: 'short',
                   day: 'numeric',
                   year: 'numeric'
                 })
-              : entry.loading
+              : isLoading(entry)
                 ? 'Loading…'
                 : ' ')}
         </Text>
@@ -473,18 +474,17 @@ const ago = (when: number) => {
 
 function Business() {
   const news = useNews()
-  const items = news.data ?? []
-  if (!items.length && !news.data) {
-    if (news.loading) return null
-    if (news.error) {
-      return (
-        <>
-          <SectionLabel>Business</SectionLabel>
-          <div {...stylex.props(styles.empty)}>{news.error}</div>
-        </>
-      )
-    }
-    return null
+  const data = dataOf(news)
+  const items = data ?? []
+  if (!data) {
+    const error = errorOf(news)
+    if (!error) return null
+    return (
+      <>
+        <SectionLabel>Business</SectionLabel>
+        <div {...stylex.props(styles.empty)}>{error}</div>
+      </>
+    )
   }
   return (
     <>

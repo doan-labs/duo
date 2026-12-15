@@ -16,9 +16,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { fly, run } from './camera.ts'
 import { fit, localMatches, PLACES, type Place, project, RECENT, samePlace, unproject, type View } from './data.ts'
 import { Directions } from './directions.tsx'
-import { reverse, routes, search } from './live.ts'
+import { reverse, routes, search as searchPhoton } from './live.ts'
 import { MapCanvas } from './map.tsx'
 import { PlaceCard } from './place.tsx'
+import { IDLE, nextId, view as searchView } from './search-machine.ts'
 import { share, useShared } from './share.ts'
 import { Sidebar } from './sidebar.tsx'
 import { ASIDE, CARD, SHEET, styles } from './styles.ts'
@@ -44,7 +45,6 @@ export const Maps = () => {
   const { query, sel, dir, me, view, kind } = s
   const viewRef = useRef(view)
   viewRef.current = view
-  const found = s.results
   const rec = s.routes
   const recents = s.recents ?? RECENT
   const q = query.trim()
@@ -53,9 +53,9 @@ export const Maps = () => {
   const bucket = `${Math.round(view.lat / 0.5)},${Math.round(view.lon / 0.5)}`
   const wantKey = q ? `${q}|${bucket}` : ''
   // Hits only count while they belong to this query, so a stale pick can't slip in.
-  const results = found?.key === wantKey ? found.list : []
-  const searching = q !== '' && found?.key !== wantKey
-  const searchFailed = found?.key === wantKey && found.failed
+  const stored = s.search ?? IDLE
+  const search = searchView(stored, wantKey)
+  const results = search.phase === 'results' ? search.places : []
   // A live query narrows the pins to what matches it, locally and on Photon.
   const local = localMatches(q.toLowerCase())
   // A Photon namesake near a curated pin is the same place; far away it is not.
@@ -134,33 +134,39 @@ export const Maps = () => {
     [wide, flyTo]
   )
 
-  // The search field asks Photon after a pause; local catalogue rows lead anyway.
-  // A written answer - even a failure - matches the key and keeps this from
-  // re-asking; a failed one gets one retry, not a loop.
+  // The live copy turns the field and the camera bucket into a search request.
+  // Clearing the field lands here too, which drops whatever was in flight. It
+  // also re-asks when the stored phase stops matching the field: the other copy
+  // writes the whole record, and a stale write of its own would otherwise leave
+  // "Searching..." drawn with nothing behind it.
+  const asked = wantKey ? stored.phase !== 'idle' && stored.key === wantKey : stored.phase === 'idle'
   useEffect(() => {
-    if (!q || !live || !wantKey || (found?.key === wantKey && (!found.failed || found.tries >= 2))) return
+    if (live && !asked) share.send({ type: 'ask', key: wantKey, id: nextId() })
+  }, [live, wantKey, asked])
+
+  // The search field asks Photon after a pause; local catalogue rows lead anyway.
+  // The request is the `searching` phase itself: it runs while the phase holds
+  // this id, and any other id (a newer query, a retry, a clear) aborts it. The
+  // machine ignores an answer whose id is no longer the current one.
+  const askId = stored.phase === 'searching' && stored.key === wantKey ? stored.id : 0
+  useEffect(() => {
+    if (!live || !askId) return
     const ctl = new AbortController()
     const t = window.setTimeout(() => {
-      search(q, viewRef.current, ctl.signal)
-        .then((list) => share.set({ results: { key: wantKey, q, list, failed: false, tries: 1 } }))
+      searchPhoton(q, viewRef.current, ctl.signal)
+        .then((places) => {
+          if (!ctl.signal.aborted) share.send({ type: 'resolved', id: askId, key: wantKey, places })
+        })
         .catch((e) => {
-          if (!aborted(e))
-            share.set({
-              results: {
-                key: wantKey,
-                q,
-                list: [],
-                failed: true,
-                tries: (found?.key === wantKey ? found.tries : 0) + 1
-              }
-            })
+          if (!aborted(e) && !ctl.signal.aborted)
+            share.send({ type: 'rejected', id: askId, key: wantKey, retryId: nextId() })
         })
     }, 240)
     return () => {
       window.clearTimeout(t)
       ctl.abort()
     }
-  }, [q, live, found, wantKey])
+  }, [live, askId, q, wantKey])
 
   // Leaving the app mid-flight would let a stray rAF keep writing the store.
   useEffect(() => () => motion.current?.(), [])
@@ -371,18 +377,13 @@ export const Maps = () => {
       onSelect={pick}
       query={query}
       onQuery={(next) => {
-        const t = next.trim()
-        // Resubmitting a failed query - even the same text - is a retry: drop
-        // the dead record so the fetch effect asks again.
-        const retry =
-          t && found?.key === `${t}|${bucket}` && found.failed
-            ? { results: { key: '', q: t, list: [], failed: false, tries: 0 } }
-            : {}
-        share.set({ query: next, ...retry })
+        share.set({ query: next })
+        // The copy that may not fetch still clears: its answer would otherwise
+        // wait for the live copy's effect to notice the empty field.
+        if (!next.trim()) share.send({ type: 'ask', key: '', id: nextId() })
       }}
-      results={results}
-      searching={searching}
-      failed={searchFailed}
+      onRetry={() => share.send({ type: 'retry', id: nextId() })}
+      search={search}
       recents={recents}
       onClear={() => share.set({ recents: [] })}
       sheet={!wide}

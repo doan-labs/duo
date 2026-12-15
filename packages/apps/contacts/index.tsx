@@ -6,9 +6,10 @@
 import type { Os } from '@doan-labs/duo-sdk'
 import { Push, useWide } from '@doan-labs/duo-uikit'
 import * as stylex from '@stylexjs/stylex'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useReducer, useState } from 'react'
 import type { Contact } from './data.ts'
 import { Blank, Detail } from './detail.tsx'
+import { IDLE, nextEditor, subject } from './editor-machine.ts'
 import { ContactForm, ListPicker, NewList } from './form.tsx'
 import { ALL, Directory, inList, Lists, listTitle } from './list.tsx'
 import { blank, useBook, useShared } from './store.ts'
@@ -22,10 +23,7 @@ export const Contacts = ({ os }: { os: Os }) => {
   const [selected, setSelected] = useShared('selected')
   const [pushed, setPushed] = useShared('pushed')
   const [query, setQuery] = useShared('q')
-  const [draft, setDraft] = useState<Contact | null>(null)
-  const [isNew, setIsNew] = useState(false)
-  const [picking, setPicking] = useState(false)
-  const [naming, setNaming] = useState(false)
+  const [editor, dispatch] = useReducer(nextEditor, IDLE)
 
   const shown = contacts.filter((c) => c.id !== me?.id && inList(c, list))
   const sel = contacts.find((c) => c.id === selected)
@@ -33,13 +31,10 @@ export const Contacts = ({ os }: { os: Os }) => {
     setSelected(c.id)
     setPushed('true')
   }
-  const edit = (c: Contact, fresh: boolean) => {
-    setIsNew(fresh)
-    setDraft(c)
-  }
+  const edit = (c: Contact, fresh: boolean) => dispatch({ type: 'edit', draft: c, isNew: fresh })
   const onSave = (c: Contact) => {
     save(c)
-    setDraft(null)
+    dispatch({ type: 'close-edit' })
     pick(c)
   }
   const onDelete = (c: Contact) => {
@@ -52,6 +47,14 @@ export const Contacts = ({ os }: { os: Os }) => {
     setLists('')
     setQuery('')
   }
+  const find = (id: string) => (id === me?.id ? me : contacts.find((c) => c.id === id))
+  const picking = editor.kind === 'lists' ? find(editor.id) : undefined
+  // A sheet about a contact that left the book closes, wherever it was deleted.
+  const about = subject(editor)
+  const gone = about !== undefined && !find(about)
+  useEffect(() => {
+    if (gone && about) dispatch({ type: 'gone', id: about })
+  }, [gone, about])
   // The rows of another list may not hold the card that was open; the pane clears rather than keeping a stranger.
   useEffect(() => {
     if (sel && !inList(sel, list) && sel.id !== me?.id) setSelected('')
@@ -77,7 +80,7 @@ export const Contacts = ({ os }: { os: Os }) => {
       lists={book.lists}
       current={list}
       onPick={chooseList}
-      onAdd={() => setNaming(true)}
+      onAdd={() => dispatch({ type: 'name-list' })}
       onRemove={(id) => {
         removeList(id)
         if (list === id) chooseList(ALL)
@@ -99,7 +102,7 @@ export const Contacts = ({ os }: { os: Os }) => {
       onBack={() => setPushed('')}
       onEdit={() => edit(c, false)}
       onToggle={(key) => toggle(c.id, key)}
-      onLists={() => setPicking(true)}
+      onLists={() => dispatch({ type: 'pick-lists', id: c.id })}
       onDelete={() => onDelete(c)}
       open={os.open}
     />
@@ -116,15 +119,24 @@ export const Contacts = ({ os }: { os: Os }) => {
           {column}
         </Phone>
       )}
-      <ContactForm draft={draft} isNew={isNew} onSave={onSave} onClose={() => setDraft(null)} />
+      <ContactForm
+        draft={editor.kind === 'edit' ? editor.draft : null}
+        isNew={editor.kind === 'edit' && editor.isNew}
+        onSave={onSave}
+        onClose={() => dispatch({ type: 'close-edit' })}
+      />
       <ListPicker
-        contact={picking && sel ? sel : null}
+        contact={picking ?? null}
         lists={book.lists}
         onChange={save}
-        onAdd={(name) => addList(name, sel?.id)}
-        onClose={() => setPicking(false)}
+        onAdd={(name) => addList(name, picking?.id)}
+        onClose={() => dispatch({ type: 'close-lists' })}
       />
-      <NewList open={naming} onAdd={(name) => chooseList(addList(name).id)} onClose={() => setNaming(false)} />
+      <NewList
+        open={editor.kind === 'naming'}
+        onAdd={(name) => chooseList(addList(name).id)}
+        onClose={() => dispatch({ type: 'close-naming' })}
+      />
     </div>
   )
 }

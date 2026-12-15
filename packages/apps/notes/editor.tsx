@@ -20,10 +20,14 @@ import {
   weight
 } from '@doan-labs/duo-uikit/tokens.stylex.ts'
 import * as stylex from '@stylexjs/stylex'
-import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { daysLeft, type Folder, longStamp, type Note, recovered, type TextStyle, textOf, uid } from './data.ts'
 import { Editor, type EditorApi, type EditState } from './doc.tsx'
+import { MARKUP_OFF, nextMarkup } from './markup-machine.ts'
+import { NO_OVERLAY, nextOverlay } from './overlay-machine.ts'
 import { type Stroke, useDoc, useFolders, useMarkup, useNotes } from './store.ts'
+
+const COPIED_MS = 1600
 
 const INKS = [appAppearance.notesPaper, colors.blueDark, colors.green, colors.yellow, colors.redDark, colors.grey6Dark]
 const WIDTHS = [2.4, 4.5, 8]
@@ -92,32 +96,33 @@ function NoteBody({
   const isDeleted = !!note.deleted
   const readOnly = isDeleted
 
-  // menus + sheets
-  const [aa, setAa] = useState(false)
-  const [dots, setDots] = useState(false)
-  const [moving, setMoving] = useState(false)
-  const [photos, setPhotos] = useState(false)
+  // The one menu or sheet open over the note, and the find bar beside it.
+  const [{ surface, find }, send] = useReducer(nextOverlay, NO_OVERLAY)
+  const aa = surface.kind === 'aa'
+  const dots = surface.kind === 'dots'
+  const moving = surface.kind === 'moving'
+  const photos = surface.kind === 'photos'
+  const finding = find.kind === 'open'
+  const findQ = find.kind === 'open' ? find.q : ''
+  const match = find.kind === 'open' ? find : { n: 0, at: 0 }
   const [copied, setCopied] = useState(false)
 
   // find in note
-  const [finding, setFinding] = useState(false)
-  const [findQ, setFindQ] = useState('')
-  const [match, setMatch] = useState({ n: 0, at: 0 })
   useEffect(() => {
     // doc rides along so edits re-count while the bar stays open
-    if (finding) setMatch({ n: doc.blocks.length ? (api.current?.find(findQ) ?? 0) : 0, at: 0 })
+    if (finding) send({ type: 'found', n: doc.blocks.length ? (api.current?.find(findQ) ?? 0) : 0 })
   }, [findQ, doc, finding])
+  useEffect(() => {
+    // The highlights belong to the bar, however it ends: Done, Escape, or the editor unmounting.
+    if (finding) return () => api.current?.clearFind()
+  }, [finding])
   const jump = (d: 1 | -1) => {
     if (!match.n) return
     const at = (match.at + d + match.n) % match.n
-    setMatch({ n: match.n, at })
+    send({ type: 'jump', at })
     api.current?.jump(at)
   }
-  const closeFind = () => {
-    setFinding(false)
-    setFindQ('')
-    api.current?.clearFind()
-  }
+  const closeFind = () => send({ type: 'close', kind: 'find' })
 
   // document image cache: block.img is the storage key holding a data URL
   const [imgs, setImgs] = useState<Record<string, string>>({})
@@ -137,7 +142,7 @@ function NoteBody({
 
   const move = (folder?: string) => {
     putNote({ ...note, folder })
-    setMoving(false)
+    send({ type: 'close', kind: 'moving' })
   }
   const pin = () => putNote({ ...note, pinned: !note.pinned })
   const lock = () => {
@@ -145,11 +150,25 @@ function NoteBody({
     unlocked.del()
     putNote({ ...note, locked: !note.locked })
   }
+  // One timer and a generation: a later copy supersedes an earlier one still
+  // in flight, restarts the 1.6 s from its own write, and unmount ends both.
+  const copiedTimer = useRef<number | undefined>(undefined)
+  const copyGen = useRef(0)
+  useEffect(
+    () => () => {
+      copyGen.current++
+      clearTimeout(copiedTimer.current)
+    },
+    []
+  )
   const copy = () => {
+    const gen = ++copyGen.current
     void navigator.clipboard?.writeText(textOf(doc)).then(
       () => {
+        if (gen !== copyGen.current) return
+        clearTimeout(copiedTimer.current)
         setCopied(true)
-        setTimeout(() => setCopied(false), 1600)
+        copiedTimer.current = window.setTimeout(() => setCopied(false), COPIED_MS)
       },
       () => {}
     )
@@ -190,11 +209,11 @@ function NoteBody({
         ...(!isLocked
           ? ([
               'separator',
-              { label: 'Find in Note', icon: 'findOnPage', onSelect: () => setFinding(true) },
+              { label: 'Find in Note', icon: 'findOnPage', onSelect: () => send({ type: 'open', kind: 'find' }) },
               { label: copied ? 'Copied' : 'Copy', icon: 'document', onSelect: copy },
-              { label: 'Insert Photo', icon: 'photo', onSelect: () => setPhotos(true) },
+              { label: 'Insert Photo', icon: 'photo', onSelect: () => send({ type: 'open', kind: 'photos' }) },
               'separator',
-              { label: 'Move to…', icon: 'folder', onSelect: () => setMoving(true) }
+              { label: 'Move to…', icon: 'folder', onSelect: () => send({ type: 'open', kind: 'moving' }) }
             ] as MenuEntry[])
           : []),
         'separator',
@@ -245,7 +264,7 @@ function NoteBody({
         <button
           type="button"
           {...stylex.props(styles.flat, shared.press, aa && styles.gold)}
-          onClick={() => setAa(!aa)}
+          onClick={() => send({ type: 'toggle', kind: 'aa' })}
           aria-label="Format"
           aria-expanded={aa}
         >
@@ -270,7 +289,7 @@ function NoteBody({
         <button
           type="button"
           {...stylex.props(styles.flat, shared.press)}
-          onClick={() => setPhotos(true)}
+          onClick={() => send({ type: 'open', kind: 'photos' })}
           aria-label="Insert photo"
         >
           <Sym name="photo" size={15} />
@@ -304,7 +323,7 @@ function NoteBody({
         <button
           type="button"
           {...stylex.props(styles.round, styles.push, shared.press, finding && styles.goldBg)}
-          onClick={() => (finding ? closeFind() : setFinding(true))}
+          onClick={() => (finding ? closeFind() : send({ type: 'open', kind: 'find' }))}
           aria-label="Find in note"
         >
           <Sym name="search" size={14} />
@@ -313,7 +332,7 @@ function NoteBody({
       <button
         type="button"
         {...stylex.props(styles.round, shared.press)}
-        onClick={() => setDots(!dots)}
+        onClick={() => send({ type: 'toggle', kind: 'dots' })}
         aria-label="More actions"
         aria-expanded={dots}
       >
@@ -335,7 +354,7 @@ function NoteBody({
             placeholder="Find in Note"
             aria-label="Find in note"
             value={findQ}
-            onChange={(e) => setFindQ(e.target.value)}
+            onChange={(e) => send({ type: 'query', q: e.target.value })}
             onKeyDown={(e) => {
               if (e.key === 'Enter') jump(e.shiftKey ? -1 : 1)
               if (e.key === 'Escape') closeFind()
@@ -387,27 +406,27 @@ function NoteBody({
       {!wide && !isLocked && tools}
       <Menu
         open={aa}
-        onClose={() => setAa(false)}
+        onClose={() => send({ type: 'close', kind: 'aa' })}
         items={aaMenu}
         size={14}
         xstyle={[styles.menuAa, wide ? styles.menuTop : styles.menuBottom]}
       />
       <Menu
         open={dots}
-        onClose={() => setDots(false)}
+        onClose={() => send({ type: 'close', kind: 'dots' })}
         items={menu}
         size={15}
         xstyle={[styles.menuDots, wide ? styles.menuTop : styles.menuBottom]}
       />
       <MoveSheet
         open={moving}
-        onClose={() => setMoving(false)}
+        onClose={() => send({ type: 'close', kind: 'moving' })}
         note={note}
         folders={folders}
         onPick={move}
         onNew={(name) => move(addFolder(name).id)}
       />
-      <PhotoSheet open={photos} onClose={() => setPhotos(false)} onPick={addPhoto} />
+      <PhotoSheet open={photos} onClose={() => send({ type: 'close', kind: 'photos' })} onPick={addPhoto} />
     </div>
   )
 }
@@ -516,37 +535,35 @@ const FolderRow = ({ name, on, pick }: { name: string; on: boolean; pick: () => 
 
 // ---------- photo library sheet ----------
 
+/** What the picker shows: the list is still being read, it came back empty or failed, or these. */
+type Library = { kind: 'loading' } | { kind: 'empty' } | { kind: 'ready'; pics: { id: string; src: string }[] }
+
 function PhotoSheet({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (b: Blob) => void }) {
-  const [pics, setPics] = useState<{ id: string; src: string }[]>([])
-  const [empty, setEmpty] = useState(false)
+  const [lib, setLib] = useState<Library>({ kind: 'loading' })
   useEffect(() => {
     if (!open) return
     let live = true
     void os.photos
       .list()
       .then(async (list) => {
-        const all = await Promise.all(
+        const pics = await Promise.all(
           list.map(async (p) => ({ id: p.id, src: await dataUrl(await os.photos.get(p.id)) }))
         )
-        if (live) {
-          setPics(all)
-          setEmpty(!all.length)
-        }
+        if (live) setLib(pics.length ? { kind: 'ready', pics } : { kind: 'empty' })
       })
-      .catch(() => live && setEmpty(true))
+      .catch(() => live && setLib({ kind: 'empty' }))
     return () => {
       live = false
-      setPics([])
-      setEmpty(false)
+      setLib({ kind: 'loading' })
     }
   }, [open])
   return (
     <Sheet open={open} onClose={onClose}>
       <div {...stylex.props(styles.sheetHd)}>Photos</div>
       <div {...stylex.props(styles.photoGrid)}>
-        {empty && <div {...stylex.props(styles.photoNone)}>No Photos</div>}
-        {!empty && !pics.length && <div {...stylex.props(styles.photoNone)}>Loading…</div>}
-        {pics.map((p) => (
+        {lib.kind === 'empty' && <div {...stylex.props(styles.photoNone)}>No Photos</div>}
+        {lib.kind === 'loading' && <div {...stylex.props(styles.photoNone)}>Loading…</div>}
+        {(lib.kind === 'ready' ? lib.pics : []).map((p) => (
           <button
             key={p.id}
             type="button"
@@ -585,10 +602,11 @@ const blobFrom = (src: string): Blob => {
 
 function MarkupLayer({ note, readOnly }: { note: Note; readOnly?: boolean }) {
   const { strokes, put } = useMarkup(note)
-  const [marking, setMarking] = useState(false)
+  const [tool, send] = useReducer(nextMarkup, MARKUP_OFF)
+  const marking = tool.kind !== 'off'
+  const erase = tool.kind === 'erase'
   const [pen, setPen] = useState(0)
   const [wide2, setWide2] = useState(0)
-  const [erase, setErase] = useState(false)
   const palette = usePresence(marking)
   const cv = useRef<HTMLCanvasElement>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -681,7 +699,7 @@ function MarkupLayer({ note, readOnly }: { note: Note; readOnly?: boolean }) {
         <button
           type="button"
           {...stylex.props(styles.markFab, shared.press, marking && styles.markFabOn)}
-          onClick={() => setMarking(!marking)}
+          onClick={() => send('toggle')}
           aria-pressed={marking}
           aria-label="Markup"
         >
@@ -710,7 +728,7 @@ function MarkupLayer({ note, readOnly }: { note: Note; readOnly?: boolean }) {
               {...stylex.props(styles.ink, shared.press, styles.fill(c), i === pen && !erase && styles.inkOn)}
               onClick={() => {
                 setPen(i)
-                setErase(false)
+                send('pick-pen')
               }}
               aria-label="Pen colour"
             />
@@ -723,7 +741,7 @@ function MarkupLayer({ note, readOnly }: { note: Note; readOnly?: boolean }) {
               {...stylex.props(styles.wDot, shared.press, i === wide2 && !erase && styles.wDotOn)}
               onClick={() => {
                 setWide2(i)
-                setErase(false)
+                send('pick-pen')
               }}
               aria-label="Stroke width"
             >
@@ -733,17 +751,13 @@ function MarkupLayer({ note, readOnly }: { note: Note; readOnly?: boolean }) {
           <button
             type="button"
             {...stylex.props(styles.flat, shared.press, erase && styles.gold)}
-            onClick={() => setErase(!erase)}
+            onClick={() => send('toggle-erase')}
             aria-pressed={erase}
             aria-label="Eraser"
           >
             <Sym name="minus" size={16} />
           </button>
-          <button
-            type="button"
-            {...stylex.props(styles.flat, styles.gold, shared.press)}
-            onClick={() => setMarking(false)}
-          >
+          <button type="button" {...stylex.props(styles.flat, styles.gold, shared.press)} onClick={() => send('done')}>
             Done
           </button>
         </div>

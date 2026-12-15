@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { device } from '../device.ts'
-import { observeDisplay, releaseHiddenFocus, updateDisplays, viewInfo } from './display.ts'
+import { litBy, observeDisplay, releaseHiddenFocus, updateDisplays, viewInfo } from './display.ts'
 
 // viewInfo reads document.activeElement for `focused`; there is no DOM here.
 Object.assign(globalThis, { document: { activeElement: null } })
@@ -41,6 +41,33 @@ test('waking lifts the mask at once, and frames keep the mask honest while aslee
   unwatch()
   assert.deepEqual(seen, [true])
   assert.equal(viewInfo(element, 'inner', 'full').visible, true)
+})
+
+test('the glass is lit by every power phase except asleep and off', () => {
+  assert.equal(litBy({ kind: 'awake' }), true)
+  assert.equal(litBy({ kind: 'booting', leaving: false }), true)
+  assert.equal(litBy({ kind: 'booting', leaving: true }), true)
+  assert.equal(litBy({ kind: 'asleep' }), false)
+  assert.equal(litBy({ kind: 'off' }), false)
+})
+
+test('both displays follow device power through off, boot, sleep and wake', () => {
+  device.wake()
+  updateDisplays({ ...live }, { ...parked })
+  const both = () => [viewInfo(element, 'inner', 'full').visible, viewInfo(element, 'cover', 'full').visible]
+  assert.deepEqual(both(), [true, true])
+  device.powerOff()
+  assert.deepEqual(both(), [false, false])
+  // The boot logo is lit glass: today's behavior, kept.
+  device.boot()
+  assert.equal(device.power.kind, 'booting')
+  assert.deepEqual(both(), [true, true])
+  // Sleep during a boot cancels it; the mask follows the phase, not a stored flag.
+  device.sleep()
+  assert.equal(device.power.kind, 'asleep')
+  assert.deepEqual(both(), [false, false])
+  device.wake()
+  assert.deepEqual(both(), [true, true])
 })
 
 test('a mounted but display:none scene reads hidden like a person sees it', () => {
@@ -111,5 +138,21 @@ test('the mask emits only on a real transition', () => {
   device.wake()
   device.wake()
   assert.equal(emits, 2)
+  unwatch()
+})
+
+test('power changes that keep the glass dark or lit do not emit', () => {
+  device.wake()
+  device.sleep()
+  let emits = 0
+  const unwatch = observeDisplay(() => emits++)
+  // Asleep to off: dark both ways.
+  device.powerOff()
+  assert.equal(emits, 0)
+  // Off to booting lights the logo: one emit, however many boot steps follow.
+  device.boot()
+  assert.equal(emits, 1)
+  device.wake()
+  assert.equal(emits, 1)
   unwatch()
 })

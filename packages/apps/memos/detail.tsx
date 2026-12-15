@@ -28,8 +28,9 @@ import {
   weight
 } from '@doan-labs/duo-uikit/tokens.stylex.ts'
 import * as stylex from '@stylexjs/stylex'
-import { useState, useSyncExternalStore } from 'react'
+import { useReducer, useState, useSyncExternalStore } from 'react'
 import { download, ext } from './audio.ts'
+import { nextDetailSheet } from './detail-machine.ts'
 import { EditMemo } from './edit.tsx'
 import { pausePlay, playMemo, ratePlay, readFile, scrubMemo, skipPlay, speechSupported, usePlay } from './engine.ts'
 import { Glyph } from './glyphs.tsx'
@@ -43,9 +44,7 @@ export function Detail({ memo, back }: { memo: Memo; back: () => void }) {
   const all = useSyncExternalStore(memosCell.subscribe, memosCell.get)
   const live = all.find((m) => m.id === memo.id)
   const nav = useNav()
-  const [menu, setMenu] = useState(false)
-  const [rename, setRename] = useState(false)
-  const [move, setMove] = useState(false)
+  const [sheet, send] = useReducer(nextDetailSheet, { kind: 'none' })
   const [exportError, setExportError] = useState('')
   const play = usePlay()
   const playing = play?.id === memo.id && play.playing
@@ -68,13 +67,13 @@ export function Detail({ memo, back }: { memo: Memo; back: () => void }) {
   }
 
   const menuItems: MenuEntry[] = [
-    { label: 'Rename…', icon: 'compose', onSelect: () => setRename(true) },
+    { label: 'Rename…', icon: 'compose', onSelect: () => send('rename') },
     {
       label: m.fav ? 'Unfavorite' : 'Favorite',
       icon: m.fav ? 'heartFill' : 'heart',
       onSelect: () => memoOps.toggleFav(m.id)
     },
-    { label: 'Move to Folder…', icon: 'folder', onSelect: () => setMove(true) },
+    { label: 'Move to Folder…', icon: 'folder', onSelect: () => send('move') },
     { label: 'Edit Recording', icon: 'compose', onSelect: () => nav.push((b) => <EditMemo memo={m} back={b} />) },
     { label: 'Export…', icon: 'share', onSelect: () => void exportMemo() },
     'separator',
@@ -138,14 +137,19 @@ export function Detail({ memo, back }: { memo: Memo; back: () => void }) {
       <div {...stylex.props(styles.actions)}>
         <button
           type="button"
-          aria-expanded={menu}
+          aria-expanded={sheet.kind === 'menu'}
           aria-label="Recording actions"
           {...stylex.props(styles.moreBtn)}
-          onClick={() => setMenu(true)}
+          onClick={() => send('open-menu')}
         >
           <Sym name="ellipsis" size={18} />
         </button>
-        <Menu open={menu} onClose={() => setMenu(false)} items={menuItems} xstyle={[styles.menu]} />
+        <Menu
+          open={sheet.kind === 'menu'}
+          onClose={() => send('close-menu')}
+          items={menuItems}
+          xstyle={[styles.menu]}
+        />
       </div>
       {exportError && <div {...stylex.props(styles.error)}>{exportError}</div>}
       <Section xstyle={[styles.transcript]}>
@@ -158,8 +162,8 @@ export function Detail({ memo, back }: { memo: Memo; back: () => void }) {
           </div>
         )}
       </Section>
-      {rename && <RenameSheet memo={m} onClose={() => setRename(false)} />}
-      {move && <MoveSheet memo={m} folders={folders} onClose={() => setMove(false)} />}
+      {sheet.kind === 'rename' && <RenameSheet memo={m} onClose={() => send('close')} />}
+      {sheet.kind === 'move' && <MoveSheet memo={m} folders={folders} onClose={() => send('close')} />}
     </Page>
   )
 }

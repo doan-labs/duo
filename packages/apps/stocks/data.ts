@@ -8,6 +8,7 @@
 
 import { cell } from '@doan-labs/duo-uikit/kv.ts'
 import { useEffect, useSyncExternalStore } from 'react'
+import { dataOf, type Fetch, type FetchEvent, fetchedAt, idle, next } from './fetch-machine.ts'
 
 export type Kind = 'equity' | 'etf' | 'index' | 'crypto'
 export type Item = { sym: string; cnbc: string; kind: Kind; coinbase?: string; name: string }
@@ -40,7 +41,6 @@ export type StatKey =
   | 'div'
   | 'hi52'
   | 'lo52'
-export type Entry<T> = { data?: T; loading: boolean; error?: string; fetched?: number }
 
 export const RANGES: Record<Kind, string[]> = {
   equity: ['1W', '1M', '3M', '6M', '1Y', '5Y', 'All'],
@@ -159,23 +159,49 @@ export function unfollow(sym: string) {
 
 // -- caches --------------------------------------------------------------------
 
-const quotes = new Map<string, Entry<Quote>>()
-const sparks = new Map<string, Entry<Point[]>>()
-const hists = new Map<string, Entry<Point[]>>()
-let news: Entry<Headline[]> = { loading: false }
-const pending = new Set<string>()
-const empty: Entry<never> = { loading: true }
-const stale = (entry: Entry<unknown>, ttl: number) => !entry.fetched || Date.now() - entry.fetched > ttl
+// Each entry is a Fetch (fetch-machine.ts): idle | loading | ready | failed.
+// An absent key reads as idle, so a first render never sees a missing entry.
+const quotes = new Map<string, Fetch<Quote>>()
+const sparks = new Map<string, Fetch<Point[]>>()
+const hists = new Map<string, Fetch<Point[]>>()
+const newsCache = new Map<string, Fetch<Headline[]>>()
+const NEWS = 'news'
+const stale = (entry: Fetch<unknown>, ttl: number) => {
+  const at = fetchedAt(entry)
+  return at === undefined || Date.now() - at > ttl
+}
 
-export const useQuote = (sym: string) => useSyncExternalStore(subscribe, () => quotes.get(sym) || empty)
+let requests = 0
+function send<T>(cache: Map<string, Fetch<T>>, key: string, event: FetchEvent<T>) {
+  const prior = cache.get(key) ?? idle
+  const state = next(prior, event)
+  if (state === prior) return
+  cache.set(key, state)
+  emit()
+}
+
+/**
+ * Claims the entry for a new request when it is stale and none is in flight,
+ * and returns that request's id, or 0 when there is nothing to do. Ids are
+ * what lets `send` drop a result that is no longer the one being waited for.
+ */
+function begin<T>(cache: Map<string, Fetch<T>>, key: string, ttl: number) {
+  const prior = cache.get(key) ?? idle
+  if (prior.kind === 'loading' || !stale(prior, ttl)) return 0
+  const id = ++requests
+  send(cache, key, { type: 'start', id })
+  return id
+}
+
+export const useQuote = (sym: string) => useSyncExternalStore(subscribe, () => quotes.get(sym) ?? idle)
 export const useSpark = (v: Item | undefined, live: boolean) => {
-  const entry = useSyncExternalStore(subscribe, () => (v ? sparks.get(v.sym) || empty : empty))
+  const entry = useSyncExternalStore(subscribe, () => (v ? sparks.get(v.sym) : undefined) ?? idle)
   useEffect(() => {
     if (v && live) void spark(v)
   }, [v, live])
   return entry
 }
-export const useNews = () => useSyncExternalStore(subscribe, () => news)
+export const useNews = () => useSyncExternalStore(subscribe, () => newsCache.get(NEWS) ?? idle)
 
 const SUFFIX_SCALE: Record<string, number> = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 }
 
@@ -236,11 +262,15 @@ const QUOTE_URL = (list: string[]) =>
 async function refreshQuotes() {
   const seen = new Map<string, Item>()
   for (const v of [...getStore().items, getStore().viewing]) if (!seen.has(v.sym)) seen.set(v.sym, v)
-  const due = [...seen.values()].filter((v) => stale(quotes.get(v.sym) || empty, QUOTE_TTL))
-  if (!due.length || pending.has('quotes')) return
-  pending.add('quotes')
-  for (const v of due) quotes.set(v.sym, { ...quotes.get(v.sym), loading: true })
-  emit()
+  // Each symbol is claimed on its own, so a symbol picked while a batch is in
+  // flight starts its own request now instead of waiting for the next poll.
+  const ids = new Map<string, number>()
+  for (const v of seen.values()) {
+    const id = begin(quotes, v.sym, QUOTE_TTL)
+    if (id) ids.set(v.sym, id)
+  }
+  const due = [...seen.values()].filter((v) => ids.has(v.sym))
+  if (!due.length) return
   try {
     for (let i = 0; i < due.length; i += 20) {
       const chunk = due.slice(i, i + 20)
@@ -254,33 +284,23 @@ async function refreshQuotes() {
       for (const v of chunk) {
         const row = rows.find((r) => r.symbol === v.cnbc)
         const quote = row && row.code === 0 ? parseQuote(row) : null
+        const id = ids.get(v.sym)!
         if (quote) {
           if (!v.name && quote.name) updateItem(v.sym, { name: quote.name })
-          quotes.set(v.sym, { data: quote, loading: false, fetched: Date.now() })
+          send(quotes, v.sym, { type: 'done', id, data: quote, at: Date.now() })
         } else {
-          quotes.set(v.sym, { ...quotes.get(v.sym), loading: false, error: 'Symbol not found' })
+          send(quotes, v.sym, { type: 'fail', id, error: 'Symbol not found' })
         }
       }
     }
   } catch {
+    // Symbols a finished chunk already settled ignore this: their id is spent.
     for (const v of due)
-      quotes.set(v.sym, {
-        ...quotes.get(v.sym),
-        loading: false,
+      send(quotes, v.sym, {
+        type: 'fail',
+        id: ids.get(v.sym)!,
         error: 'Unable to update quotes. Check your connection.'
       })
-  } finally {
-    pending.delete('quotes')
-    emit()
-    // A symbol picked mid-flight was not in this batch and is still due; run it
-    // now rather than leave it blank until the next poll.
-    const batched = new Set(due.map((v) => v.sym))
-    if (
-      [...getStore().items, getStore().viewing].some(
-        (v) => !batched.has(v.sym) && stale(quotes.get(v.sym) || empty, QUOTE_TTL)
-      )
-    )
-      void refreshQuotes()
   }
 }
 
@@ -295,23 +315,15 @@ const saKind = (kind: Kind) => (kind === 'etf' ? 'e' : 's')
 
 /** The closing series a sparkline draws: three months of daily closes. */
 async function spark(v: Item) {
-  if (v.kind === 'index') {
-    sparks.set(v.sym, { loading: false })
-    return
-  }
-  const prior = sparks.get(v.sym)
-  if (pending.has(`sp:${v.sym}`) || (prior && !stale(prior, SPARK_TTL))) return
-  pending.add(`sp:${v.sym}`)
-  sparks.set(v.sym, { ...prior, loading: true, error: undefined })
-  emit()
+  // Index rows are quote only (see RANGES), so they never fetch a series.
+  if (v.kind === 'index') return
+  const id = begin(sparks, v.sym, SPARK_TTL)
+  if (!id) return
   try {
     const pts = v.kind === 'crypto' ? await candlePoints(v, 86400, 90) : await dailyPoints(v, '3M')
-    sparks.set(v.sym, { data: pts, loading: false, fetched: Date.now() })
+    send(sparks, v.sym, { type: 'done', id, data: pts, at: Date.now() })
   } catch {
-    sparks.set(v.sym, { ...prior, loading: false, error: 'Chart unavailable' })
-  } finally {
-    pending.delete(`sp:${v.sym}`)
-    emit()
+    send(sparks, v.sym, { type: 'fail', id, error: 'Chart unavailable' })
   }
 }
 
@@ -377,42 +389,31 @@ function historyKey(v: Item, range: string) {
 
 async function history(v: Item, range: string) {
   const key = historyKey(v, range)
-  const prior = hists.get(key)
-  if (pending.has(key) || (prior && !stale(prior, HIST_TTL))) return
-  pending.add(key)
-  hists.set(key, { ...prior, loading: true, error: undefined })
-  emit()
+  const id = begin(hists, key, HIST_TTL)
+  if (!id) return
   try {
     const pts = v.kind === 'crypto' ? await candlePoints(v, CANDLES[range] ?? 86400, DAYS[range]) : await fullSeries(v)
-    hists.set(key, { data: pts, loading: false, fetched: Date.now() })
+    send(hists, key, { type: 'done', id, data: pts, at: Date.now() })
   } catch {
-    hists.set(key, { ...prior, loading: false, error: 'Chart unavailable' })
-  } finally {
-    pending.delete(key)
-    emit()
+    send(hists, key, { type: 'fail', id, error: 'Chart unavailable' })
   }
 }
 
-export function useHistory(v: Item | undefined, range: string, live: boolean): { entry: Entry<Point[]>; pts: Point[] } {
-  const entry = useSyncExternalStore(subscribe, () => (v ? hists.get(historyKey(v, range)) || empty : empty))
+export function useHistory(v: Item | undefined, range: string, live: boolean): { entry: Fetch<Point[]>; pts: Point[] } {
+  const entry = useSyncExternalStore(subscribe, () => (v ? hists.get(historyKey(v, range)) : undefined) ?? idle)
   useEffect(() => {
     if (v && live && RANGES[v.kind].includes(range)) void history(v, range)
   }, [v, range, live])
-  const pts = !v
-    ? []
-    : v.kind === 'crypto' || range === 'All'
-      ? (entry.data ?? [])
-      : slice(entry.data ?? [], DAYS[range] ?? 366)
+  const data = dataOf(entry) ?? []
+  const pts = !v ? [] : v.kind === 'crypto' || range === 'All' ? data : slice(data, DAYS[range] ?? 366)
   return { entry, pts }
 }
 
 // -- news ----------------------------------------------------------------------
 
 async function refreshNews() {
-  if (pending.has('news') || !stale(news, NEWS_TTL)) return
-  pending.add('news')
-  news = { ...news, loading: true }
-  emit()
+  const id = begin(newsCache, NEWS, NEWS_TTL)
+  if (!id) return
   try {
     const response = await fetch('https://www.cnbc.com/id/10000664/device/rss/rss.html', {
       credentials: 'omit',
@@ -429,12 +430,9 @@ async function refreshNews() {
       .filter((h) => h.title && h.url)
       .slice(0, 12)
     if (!items.length) throw new Error('News unavailable')
-    news = { data: items, loading: false, fetched: Date.now() }
+    send(newsCache, NEWS, { type: 'done', id, data: items, at: Date.now() })
   } catch {
-    news = { ...news, loading: false, error: 'Unable to update headlines.' }
-  } finally {
-    pending.delete('news')
-    emit()
+    send(newsCache, NEWS, { type: 'fail', id, error: 'Unable to update headlines.' })
   }
 }
 

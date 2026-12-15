@@ -13,6 +13,7 @@ import { os } from '@doan-labs/duo-sdk'
 import { cell } from '@doan-labs/duo-uikit/kv.ts'
 import { useSyncExternalStore } from 'react'
 import { decode, demoTake, ext, peaks, splice, wav } from './audio.ts'
+import { type Engine, type EngineEvent, next, owns, START } from './engine-machine.ts'
 import { type Memo, memoOps, memosCell } from './store.ts'
 
 // The manifest's `microphone` and `files` permissions make the services exist;
@@ -169,8 +170,17 @@ const SR =
 export const speechSupported = !!SR
 
 let unStatus: (() => void) | undefined
-let stopping = false
 let sr: SpeechRecognitionLike | undefined
+
+// The mic and the audio element's lifecycle, owner-side. Every guard below asks
+// the machine; `send` says whether the event was legal.
+let machine: Engine = START
+function send(event: EngineEvent): boolean {
+  const after = next(machine, event)
+  const accepted = after !== machine
+  machine = after
+  return accepted
+}
 
 function startSpeech() {
   if (!SR) return
@@ -216,7 +226,8 @@ export function startRec(opts?: { replaceAtSec?: number }) {
   return run({ op: 'start', replaceAtSec: opts?.replaceAtSec })
 }
 async function doStartRec(opts?: { replaceAtSec?: number }) {
-  if (stopping || ['starting', 'recording', 'paused', 'saving'].includes(recCell.get().phase)) return
+  const held = ['starting', 'recording', 'paused', 'saving'].includes(recCell.get().phase)
+  if (!send({ type: 'rec-start', held })) return
   wordsCell.set('')
   levelsCell.set([])
   // Honest before anything runs: no SR constructor means no transcript, ever.
@@ -229,6 +240,8 @@ async function doStartRec(opts?: { replaceAtSec?: number }) {
   try {
     await os.mic.start()
   } catch (error) {
+    // A stop or discard that overtook the start owns the cells now.
+    if (!send({ type: 'rec-failed' })) return
     // E_DENIED vs everything else is how the deck picks its card; the status
     // event the shell emitted already carries the detail.
     const code = (error as { code?: string })?.code
@@ -237,6 +250,9 @@ async function doStartRec(opts?: { replaceAtSec?: number }) {
     replaceCell.set({ active: false, atSec: null })
     return
   }
+  // Refused only when a take is already live (an earlier start resolved first) or stopping;
+  // that take holds the subscription, so this one adds nothing.
+  if (!send({ type: 'rec-started' })) return
   if (!replaceCell.get().active) startSpeech()
   // A subscription left by an earlier take is released before replacing it;
   // assigning over it would leave its handler live and leak the status feed.
@@ -256,7 +272,10 @@ async function doStartRec(opts?: { replaceAtSec?: number }) {
       void doStopAndSave()
       return
     }
-    if (s.state === 'denied' || s.state === 'unavailable') recCell.set({ ...IDLE, phase: s.state, detail: s.detail })
+    if (s.state === 'denied' || s.state === 'unavailable') {
+      send({ type: 'rec-lost' })
+      recCell.set({ ...IDLE, phase: s.state, detail: s.detail })
+    }
   })
 }
 
@@ -293,13 +312,13 @@ export function stopAndSave(name?: string) {
   return run({ op: 'stop', name })
 }
 async function doStopAndSave(name?: string) {
-  if (stopping) return null
+  if (machine.take.kind === 'stopping') return null
   // A take armed for Replace belongs to the editor; stopping it is splice data.
   if (replaceCell.get().active) {
     await doStopReplace()
     return null
   }
-  stopping = true
+  if (!send({ type: 'rec-stop' })) return null
   const rec = recCell.get()
   if (rec.phase === 'recording' || rec.phase === 'paused') recCell.set({ ...rec, phase: 'saving' })
   let memo: Memo | null = null
@@ -310,7 +329,7 @@ async function doStopAndSave(name?: string) {
     stopSpeech()
     if (take) memo = await saveBlob(take.blob, take.mime, take.durationMs, name)
   } finally {
-    stopping = false
+    send({ type: 'rec-done' })
     recCell.set(IDLE)
     levelsCell.set([])
     wordsCell.set('')
@@ -327,8 +346,7 @@ export function stopReplace() {
   return run({ op: 'stopReplace' })
 }
 async function doStopReplace() {
-  if (stopping) return
-  stopping = true
+  if (!send({ type: 'rec-stop' })) return
   try {
     const take = await os.mic.stop()
     replaceBlob = take?.blob ?? null
@@ -336,7 +354,7 @@ async function doStopReplace() {
     unStatus = undefined
     stopSpeech()
   } finally {
-    stopping = false
+    send({ type: 'rec-done' })
     recCell.set(IDLE)
     levelsCell.set([])
   }
@@ -367,16 +385,16 @@ export function discardRec() {
 }
 async function doDiscardRec() {
   // Nothing to discard while a save or another discard holds the mic - and
-  // clearing `stopping` mid-save would let a new take start over it.
-  if (stopping || !['starting', 'recording', 'paused'].includes(recCell.get().phase)) return
-  stopping = true
+  // leaving `stopping` mid-save would let a new take start over it.
+  const held = ['starting', 'recording', 'paused'].includes(recCell.get().phase)
+  if (!send({ type: 'rec-discard', held })) return
   try {
     await os.mic.stop()
     unStatus?.()
     unStatus = undefined
     stopSpeech()
   } finally {
-    stopping = false
+    send({ type: 'rec-done' })
     recCell.set(IDLE)
     levelsCell.set([])
     wordsCell.set('')
@@ -391,8 +409,6 @@ const playCell = cell<Play | null>('session', 'memos.play', null)
 export const usePlay = () => useSyncExternalStore(playCell.subscribe, playCell.get)
 
 let el: HTMLAudioElement | undefined
-// A play's file load is async; a newer play or a stop supersedes it before it lands.
-let playSeq = 0
 
 /** A data: URL is the only media src the sandbox's document policy allows. */
 const dataUrl = (blob: Blob) =>
@@ -432,27 +448,37 @@ async function doPlay(id: string) {
   if (!memo) return
   const audio = element()
   const p = playCell.get()
-  // Taken before either branch: a resume also supersedes another memo still loading.
-  const mine = ++playSeq
-  if (p?.id === memo.id) {
+  const resume = machine.player.kind === 'loaded' && machine.player.id === memo.id && p?.id === memo.id
+  // A play, a resume too, takes a new token: it also supersedes another memo still loading.
+  send({ type: 'play', id: memo.id })
+  const mine = machine.player.token
+  if (resume) {
     if (audio.paused) await audio.play().catch(() => {})
     // A stop during the await wins over this resume.
-    if (playSeq !== mine) return
-    playCell.set({ ...p, playing: !audio.paused })
+    if (!owns(machine.player, mine)) return
+    playCell.set({ ...(playCell.get() ?? p), playing: !audio.paused })
     return
   }
-  const blob = await os.files.get(memo.file)
-  if (!blob || playSeq !== mine) return
-  const url = await dataUrl(blob)
-  if (playSeq !== mine) return
+  let url: string | null = null
+  try {
+    const blob = await os.files.get(memo.file)
+    if (blob && owns(machine.player, mine)) url = await dataUrl(blob)
+  } finally {
+    // A missing, failed or superseded load must not leave the player loading:
+    // scrubs wait on a load in flight. A stale token is ignored by the machine.
+    if (!url) send({ type: 'play-failed', token: mine })
+  }
+  // The token gates the src write: a stop or newer play during the load already moved it on.
+  if (!url || !send({ type: 'play-loaded', token: mine })) return
   audio.src = url
   audio.playbackRate = p?.rate ?? 1
   // A scrubbed-but-unplayed memo resumes from the mark, not from zero.
-  if (p?.id === memo.id && p.posMs > 0 && !p.playing) audio.currentTime = p.posMs / 1000
+  const markMs = p?.id === memo.id && !p.playing ? p.posMs : 0
+  if (markMs > 0) audio.currentTime = markMs / 1000
   await audio.play().catch(() => {})
   // A stop during that await wins; setting the cell now would undo it.
-  if (playSeq !== mine) return
-  playCell.set({ id: memo.id, posMs: 0, playing: !audio.paused, rate: audio.playbackRate })
+  if (!owns(machine.player, mine)) return
+  playCell.set({ id: memo.id, posMs: markMs, playing: !audio.paused, rate: audio.playbackRate })
 }
 
 export function pausePlay() {
@@ -485,7 +511,10 @@ function doScrub(id: string, ms: number) {
   const p = playCell.get()
   if (p?.id === id) return doSeek(ms)
   const memo = memosCell.get().find((m) => m.id === id)
-  if (memo) playCell.set({ id, posMs: Math.max(0, Math.min(memo.ms, ms)), playing: false, rate: p?.rate ?? 1 })
+  if (!memo || !send({ type: 'play-mark', id })) return
+  // The element still holds another memo's audio; the mark must not leave it playing.
+  el?.pause()
+  playCell.set({ id, posMs: Math.max(0, Math.min(memo.ms, ms)), playing: false, rate: p?.rate ?? 1 })
 }
 
 export function ratePlay(rate: number) {
@@ -511,7 +540,7 @@ export function stopPlay(id?: string) {
 }
 function doStopPlay(id?: string) {
   // A play still loading its file must not land after this.
-  ++playSeq
+  send({ type: 'play-stop', id })
   const p = playCell.get()
   if (!p || (id && p.id !== id)) return
   el?.pause()

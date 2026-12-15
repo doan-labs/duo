@@ -7,9 +7,10 @@ import { shared } from '@doan-labs/duo-uikit/styles.ts'
 import { app, easing, leading, radius, shadow, space, typeScale, weight } from '@doan-labs/duo-uikit/tokens.stylex.ts'
 import * as stylex from '@stylexjs/stylex'
 import { useReducedMotion } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 import { Segmented } from '../../segmented'
 import { color, font } from '../../tokens.stylex'
+import { nextFoldTile } from './fold-tile-machine'
 
 const NOTES = [
   {
@@ -46,23 +47,22 @@ export default function Fold() {
   const still = useReducedMotion() ?? false
   const [width, setWidth] = useState<Width>('cover')
   // The tile plays itself until the visitor picks a width or reaches into it.
-  const [held, setHeld] = useState(false)
-  const [hover, setHover] = useState(false)
+  const [tile, send] = useReducer(nextFoldTile, { kind: 'playing' })
   // A stage too narrow for 790 points shows the cover only: a control reading
   // "Inner" over a frame that cannot grow would be the one untrue thing here.
   const [stage, roomy] = useWide(790 + 2 * 16)
   const inner = roomy && width === 'inner'
   useEffect(() => {
-    if (held || hover || still || !roomy) return
+    if (tile.kind !== 'playing' || still || !roomy) return
     const t = setInterval(() => setWidth((w) => (w === 'cover' ? 'inner' : 'cover')), 3600)
     return () => clearInterval(t)
-  }, [held, hover, still, roomy])
+  }, [tile.kind, still, roomy])
   return (
     <div
       ref={stage}
       {...stylex.props(styles.stage)}
-      onPointerEnter={() => setHover(true)}
-      onPointerLeave={() => setHover(false)}
+      onPointerEnter={() => send('enter')}
+      onPointerLeave={() => send('leave')}
     >
       {roomy ? (
         <Segmented
@@ -71,7 +71,7 @@ export default function Fold() {
           size="sm"
           value={width}
           onChange={(w) => {
-            setHeld(true)
+            send('pick')
             setWidth(w)
           }}
           options={[
