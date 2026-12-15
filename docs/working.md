@@ -145,6 +145,9 @@ type Layer = { kind: 'none' } | { kind: 'switcher' } | { kind: 'search' }
 - React code uses `useReducer`; the pure transition gets a pure unit test. Copy
   the shape from `runtime/bridge.ts`, `runtime/database.ts`, `sdk/mirror.ts` or
   `sdk/protocol.ts` (decision 114).
+- Notes and Weather are the reference apps that `scripts/check-platform.ts` runs the
+  community-app source check on, and that check refuses `node:` and `bun:` imports,
+  test files included. Their machine tests live in `packages/fixtures/app-machines/`.
 
 Not everything with a boolean is a machine (decision 119). A run-once guard
 (`started`), a one-way switch that never resets (`taken` in the fold tile was

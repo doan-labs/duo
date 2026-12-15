@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { nextRow, type RowPhase } from './row-menu-machine.ts'
+import { nextRow, type RowPhase } from '../../apps/notes/row-menu-machine.ts'
 
 type Phase = RowPhase<'naming'>
 const none: Phase = { kind: 'none' }
