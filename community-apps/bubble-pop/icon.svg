@@ -1,0 +1,37 @@
+<svg xmlns="http://w3.org" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1c1c2e"/>
+      <stop offset="100%" stop-color="#0b0b14"/>
+    </linearGradient>
+    <radialGradient id="bRed" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#ff8a8c"/>
+      <stop offset="55%" stop-color="#ff383c"/>
+      <stop offset="100%" stop-color="#b81418"/>
+    </radialGradient>
+    <radialGradient id="bBlue" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#70c4ff"/>
+      <stop offset="55%" stop-color="#0088ff"/>
+      <stop offset="100%" stop-color="#004c99"/>
+    </radialGradient>
+    <radialGradient id="bGreen" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#7ef29b"/>
+      <stop offset="55%" stop-color="#30d158"/>
+      <stop offset="100%" stop-color="#177a30"/>
+    </radialGradient>
+    <radialGradient id="bYellow" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#fff08a"/>
+      <stop offset="55%" stop-color="#ffd600"/>
+      <stop offset="100%" stop-color="#b38f00"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <circle cx="340" cy="340" r="165" fill="url(#bRed)"/>
+  <ellipse cx="285" cy="280" rx="44" ry="26" transform="rotate(-32 285 280)" fill="#ffffff" opacity="0.55"/>
+  <circle cx="684" cy="340" r="165" fill="url(#bBlue)"/>
+  <ellipse cx="629" cy="280" rx="44" ry="26" transform="rotate(-32 629 280)" fill="#ffffff" opacity="0.55"/>
+  <circle cx="340" cy="684" r="165" fill="url(#bGreen)"/>
+  <ellipse cx="285" cy="624" rx="44" ry="26" transform="rotate(-32 285 624)" fill="#ffffff" opacity="0.55"/>
+  <circle cx="684" cy="684" r="165" fill="url(#bYellow)"/>
+  <ellipse cx="629" cy="624" rx="44" ry="26" transform="rotate(-32 629 624)" fill="#ffffff" opacity="0.55"/>
+</svg>
