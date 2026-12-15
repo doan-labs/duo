@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { type Entry, entryView, inFlight, nextEntry, persisted } from './forecast-machine.ts'
+import { type Entry, entryView, inFlight, nextEntry, persisted } from '../../apps/weather/forecast-machine.ts'
 
 type F = { t: number }
 const run = (events: Parameters<typeof nextEntry<F>>[1][], from?: Entry<F>) =>

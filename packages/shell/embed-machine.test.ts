@@ -27,7 +27,7 @@ test('early poses merge key by key, the later one winning', () => {
 })
 
 test('only what needs the scene is queued, the rest applies at once', () => {
-  const s = nextEmbed(embedStart, message({ bg: '#000', hello: true, hear: ['volume'], paused: true, deg: 40 }))
+  const s = nextEmbed(embedStart, message({ bg: 'transparent', hello: true, hear: ['volume'], paused: true, deg: 40 }))
   assert.deepEqual(s, { phase: 'loading', queued: { deg: 40 }, paused: true, spots: null })
 })
 

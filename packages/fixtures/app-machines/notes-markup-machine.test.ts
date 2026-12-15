@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { MARKUP_OFF, type Markup, nextMarkup } from './markup-machine.ts'
+import { MARKUP_OFF, type Markup, nextMarkup } from '../../apps/notes/markup-machine.ts'
 
 const draw: Markup = { kind: 'draw' }
 const erase: Markup = { kind: 'erase' }

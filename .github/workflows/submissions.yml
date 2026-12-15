@@ -10,7 +10,6 @@ permissions:
   contents: read
 jobs:
   check:
-    # Contributor code: GitHub-hosted, never the self-hosted VM.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

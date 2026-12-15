@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { type Find, NO_OVERLAY, nextOverlay, type Overlay, type Surface } from './overlay-machine.ts'
+import { type Find, NO_OVERLAY, nextOverlay, type Overlay, type Surface } from '../../apps/notes/overlay-machine.ts'
 
 const on = (kind: Surface['kind'], find: Find = { kind: 'closed' }): Overlay => ({ surface: { kind } as Surface, find })
 const searching: Find = { kind: 'open', q: 'cat', n: 3, at: 1 }
