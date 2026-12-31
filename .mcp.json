@@ -3,7 +3,7 @@
     "blender": {
       "type": "stdio",
       "command": "uv",
-      "args": ["--directory", "/Users/minhthanh/blender_mcp/mcp", "run", "blender-mcp"],
+      "args": ["--directory", "${BLENDER_MCP_DIR:-.}", "run", "blender-mcp"],
       "env": {}
     }
   }

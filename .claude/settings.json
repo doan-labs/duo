@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "jq -r '.tool_response.filePath // .tool_input.file_path' | { read -r f; bunx biome check --write --files-ignore-unknown=true --no-errors-on-unmatched \"$f\"; } 2>/dev/null || true",
+            "command": "jq -r '.tool_response.filePath // .tool_input.file_path' | { read -r f; bunx @biomejs/biome@2.6.12 check --write --files-ignore-unknown=true --no-errors-on-unmatched \"$f\"; } 2>/dev/null || true",
             "statusMessage": "Formatting with Biome"
           }
         ]
